@@ -147,10 +147,8 @@ post_enable() {
         ;;
         "gtk")
             if is_light_theme; then
-                gsettings set org.gnome.desktop.interface gtk-theme adw-gtk3-tmp
                 gsettings set org.gnome.desktop.interface gtk-theme adw-gtk3
             else
-                gsettings set org.gnome.desktop.interface gtk-theme adw-gtk3-tmp-dark
                 gsettings set org.gnome.desktop.interface gtk-theme adw-gtk3-dark
             fi
         ;;
