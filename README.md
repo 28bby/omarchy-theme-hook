@@ -45,6 +45,7 @@ You can access it via the terminal by running `thctl`.
 - Steam
 - Superfile
 - Teams for Linux
+- Thunderbird
 - Vicinae
 - VS Code
 - Waybar
