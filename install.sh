@@ -70,27 +70,55 @@ chmod +x "$HOME/.local/bin/thctl"
 mkdir -p "$HOME/.config/omarchy/hooks"
 cp -f "$source_dir/theme-set" "$HOME/.config/omarchy/hooks/theme-set"
 
+# Record any currently disabled hooklettes (from theme-hook.d and legacy theme-set.d)
+# so updates and migrations preserve their disabled state
+hooks_dir="$HOME/.config/omarchy/hooks/theme-hook.d"
+legacy_hooks_dir="$HOME/.config/omarchy/hooks/theme-set.d"
+declare -A disabled_hooks=()
+for dir in "$legacy_hooks_dir" "$hooks_dir"; do
+    if [[ -d "$dir" ]]; then
+        for existing_hook in "$dir"/*.sh; do
+            [[ -f "$existing_hook" ]] || continue
+            if [[ ! -x "$existing_hook" ]]; then
+                hook_name=$(basename "$existing_hook" .sh)
+                hook_name=${hook_name#*-}
+                disabled_hooks["$hook_name"]=1
+            fi
+        done
+    fi
+done
+
 # Remove legacy hooklettes from theme-set.d/ so Omarchy 4's omarchy-hook
 # does not double-execute them without helper functions
-if [[ -d "$HOME/.config/omarchy/hooks/theme-set.d" ]]; then
+if [[ -d "$legacy_hooks_dir" ]]; then
     for old_hook in "$source_dir/theme-set.d"/*; do
-        rm -f "$HOME/.config/omarchy/hooks/theme-set.d/$(basename "$old_hook")"
+        rm -f "$legacy_hooks_dir/$(basename "$old_hook")"
     done
-    rmdir "$HOME/.config/omarchy/hooks/theme-set.d" 2>/dev/null || true
+    rmdir "$legacy_hooks_dir" 2>/dev/null || true
 fi
 
 # Create theme hook directory and copy scripts
-mkdir -p "$HOME/.config/omarchy/hooks/theme-hook.d/"
-cp -f "$source_dir/theme-set.d"/* "$HOME/.config/omarchy/hooks/theme-hook.d/"
+mkdir -p "$hooks_dir"
+cp -f "$source_dir/theme-set.d"/* "$hooks_dir/"
 
 # Remove any cloned temp files
 if [[ "$cloned_temp" == true ]]; then
     rm -rf /tmp/theme-hook
 fi
 
-# Update permissions
+# Update permissions, keeping previously disabled hooklettes disabled
 chmod +x "$HOME/.config/omarchy/hooks/theme-set"
-chmod +x "$HOME/.config/omarchy/hooks/theme-hook.d"/*
+chmod +x "$hooks_dir"/*
+if (( ${#disabled_hooks[@]} > 0 )); then
+    for installed_hook in "$hooks_dir"/*.sh; do
+        [[ -f "$installed_hook" ]] || continue
+        hook_name=$(basename "$installed_hook" .sh)
+        hook_name=${hook_name#*-}
+        if [[ -n "${disabled_hooks[$hook_name]:-}" ]]; then
+            chmod -x "$installed_hook"
+        fi
+    done
+fi
 
 # Update Omarchy theme
 echo "Running theme hook.."
