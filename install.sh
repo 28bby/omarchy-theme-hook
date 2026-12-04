@@ -45,7 +45,9 @@ fi
 
 tmp_clone_dir=""
 cleanup() {
-    [[ -n "$tmp_clone_dir" && -d "$tmp_clone_dir" ]] && rm -rf "$tmp_clone_dir"
+    if [[ -n "$tmp_clone_dir" && -d "$tmp_clone_dir" ]]; then
+        rm -rf "$tmp_clone_dir"
+    fi
 }
 trap cleanup EXIT
 
