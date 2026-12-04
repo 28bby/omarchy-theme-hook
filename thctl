@@ -289,10 +289,28 @@ th_run() {
 }
 
 th_install() {
+    local source_marker="$HOME/.config/omarchy/hooks/.theme-hook-source"
+    if [[ "${2:-}" != "--upstream" && -f "$source_marker" ]]; then
+        local local_repo
+        local_repo=$(<"$source_marker")
+        if [[ -x "$local_repo/install.sh" || -f "$local_repo/install.sh" ]]; then
+            bash "$local_repo/install.sh" --local
+            return $?
+        fi
+    fi
     curl -fsSL https://imbypass.github.io/omarchy-theme-hook/install.sh | bash
 }
 
 th_uninstall() {
+    local source_marker="$HOME/.config/omarchy/hooks/.theme-hook-source"
+    if [[ "${2:-}" != "--upstream" && -f "$source_marker" ]]; then
+        local local_repo
+        local_repo=$(<"$source_marker")
+        if [[ -f "$local_repo/uninstall.sh" ]]; then
+            bash "$local_repo/uninstall.sh"
+            return $?
+        fi
+    fi
     curl -fsSL https://imbypass.github.io/omarchy-theme-hook/uninstall.sh | bash
 }
 
@@ -328,11 +346,12 @@ case $1 in
     off) disable_hooks "$@" ;;
     d) disable_hooks "$@" ;;
 
-    update) th_install ;;
-    up) th_install ;;
+    update) th_install "$@" ;;
+    up) th_install "$@" ;;
 
-    remove) th_uninstall ;;
-    rm) th_uninstall ;;
+    uninstall) th_uninstall "$@" ;;
+    remove) th_uninstall "$@" ;;
+    rm) th_uninstall "$@" ;;
 
     run) th_run ;;
     r) th_run ;;

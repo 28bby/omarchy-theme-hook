@@ -12,6 +12,7 @@ rm -rf "$HOME/.local/share/omarchy/bin/thctl"
 rm -rf "$HOME/.config/omarchy/hooks/theme-hook.d/"
 rm -rf "$HOME/.config/omarchy/hooks/theme-set.d/"
 rm -rf "$HOME/.config/omarchy/hooks/theme-set"
+rm -f "$HOME/.config/omarchy/hooks/.theme-hook-source"
 
 echo "Attempting to unapply theme hook.."
 

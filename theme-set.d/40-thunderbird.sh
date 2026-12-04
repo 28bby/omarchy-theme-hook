@@ -117,17 +117,17 @@ if [[ -z "${primary_background:-}" || -z "${primary_foreground:-}" ]]; then
     bright_white=$(extract_color "color15" "bright_foreground" "foreground" || true)
 fi
 
-# Read Omarchy 4 semantic palette directly from colors.toml when available
-theme_accent=$(extract_color "accent" || true)
-theme_orange=$(extract_color "orange" "bright_yellow" "yellow" || true)
-theme_darker_bg=$(extract_color "darker_background" || true)
-theme_dark_bg=$(extract_color "dark_background" || true)
-theme_lighter_bg=$(extract_color "lighter_background" || true)
-theme_selection=$(extract_color "selection" "selection_background" || true)
-theme_muted=$(extract_color "muted" || true)
-theme_dark_fg=$(extract_color "dark_foreground" || true)
-theme_light_fg=$(extract_color "light_foreground" || true)
-theme_bright_fg=$(extract_color "bright_foreground" || true)
+# Reuse Omarchy 4 semantic palette exported by theme-set, falling back to colors.toml when run standalone
+theme_accent="${theme_accent:-$(extract_color "accent" || true)}"
+theme_orange="${theme_orange:-$(extract_color "orange" "bright_yellow" "yellow" || true)}"
+theme_darker_bg="${theme_darker_background:-$(extract_color "darker_background" || true)}"
+theme_dark_bg="${theme_dark_background:-$(extract_color "dark_background" || true)}"
+theme_lighter_bg="${theme_lighter_background:-$(extract_color "lighter_background" || true)}"
+theme_selection="${theme_selection:-$(extract_color "selection" "selection_background" || true)}"
+theme_muted="${theme_muted:-$(extract_color "muted" || true)}"
+theme_dark_fg="${theme_dark_foreground:-$(extract_color "dark_foreground" || true)}"
+theme_light_fg="${theme_light_foreground:-$(extract_color "light_foreground" || true)}"
+theme_bright_fg="${theme_bright_foreground:-$(extract_color "bright_foreground" || true)}"
 
 # Safe fallbacks if any palette entry is empty
 normal_red="${normal_red:-$primary_foreground}"

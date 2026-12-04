@@ -3,18 +3,22 @@
 set -e
 
 use_local=false
+no_wait=false
 for arg in "$@"; do
     case "$arg" in
         --local)
             use_local=true
             ;;
+        --no-wait)
+            no_wait=true
+            ;;
         -h|--help)
-            echo "Usage: install.sh [--local]"
+            echo "Usage: install.sh [--local] [--no-wait]"
             exit 0
             ;;
         *)
             echo "Unknown option: $arg" >&2
-            echo "Usage: install.sh [--local]" >&2
+            echo "Usage: install.sh [--local] [--no-wait]" >&2
             exit 1
             ;;
     esac
@@ -39,7 +43,12 @@ if ! pacman -Qi "adw-gtk-theme" &>/dev/null; then
     fi
 fi
 
-cloned_temp=false
+tmp_clone_dir=""
+cleanup() {
+    [[ -n "$tmp_clone_dir" && -d "$tmp_clone_dir" ]] && rm -rf "$tmp_clone_dir"
+}
+trap cleanup EXIT
+
 if [[ "$use_local" == true ]]; then
     source_dir="${script_dir:-$PWD}"
     if [[ ! -f "$source_dir/thctl" || ! -f "$source_dir/theme-set" || ! -d "$source_dir/theme-set.d" ]]; then
@@ -48,14 +57,10 @@ if [[ "$use_local" == true ]]; then
     fi
     echo -e "Installing theme hook from local directory ($source_dir).."
 else
-    # Remove any old temp files
-    rm -rf /tmp/theme-hook/
-
-    # Clone the Omarchy theme hook repository
+    tmp_clone_dir=$(mktemp -d)
     echo -e "Downloading theme hook.."
-    git clone https://github.com/imbypass/omarchy-theme-hook.git /tmp/theme-hook > /dev/null 2>&1
-    source_dir="/tmp/theme-hook"
-    cloned_temp=true
+    git clone --depth 1 https://github.com/imbypass/omarchy-theme-hook.git "$tmp_clone_dir" > /dev/null 2>&1
+    source_dir="$tmp_clone_dir"
 fi
 
 # Remove any old update alias or legacy thctl location
@@ -97,18 +102,21 @@ if [[ -d "$legacy_hooks_dir" ]]; then
     rmdir "$legacy_hooks_dir" 2>/dev/null || true
 fi
 
-# Create theme hook directory and copy scripts
+# Create theme hook directory and copy scripts and helper libraries
 mkdir -p "$hooks_dir"
 cp -f "$source_dir/theme-set.d"/* "$hooks_dir/"
 
-# Remove any cloned temp files
-if [[ "$cloned_temp" == true ]]; then
-    rm -rf /tmp/theme-hook
+# Remember local checkout path so 'thctl update' stays on the local repo
+source_marker="$HOME/.config/omarchy/hooks/.theme-hook-source"
+if [[ "$use_local" == true ]]; then
+    printf '%s\n' "$source_dir" > "$source_marker"
+else
+    rm -f "$source_marker"
 fi
 
 # Update permissions, keeping previously disabled hooklettes disabled
 chmod +x "$HOME/.config/omarchy/hooks/theme-set"
-chmod +x "$hooks_dir"/*
+chmod +x "$hooks_dir"/*.sh
 if (( ${#disabled_hooks[@]} > 0 )); then
     for installed_hook in "$hooks_dir"/*.sh; do
         [[ -f "$installed_hook" ]] || continue
@@ -124,4 +132,6 @@ fi
 echo "Running theme hook.."
 omarchy-hook theme-set
 
-omarchy-show-done
+if [[ "$no_wait" != true ]]; then
+    omarchy-show-done
+fi

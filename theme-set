@@ -68,32 +68,34 @@ hex2rgb() {
 }
 
 rgb2hex() {
-    r=$1
-    g=$2
-    b=$3
-    printf "%02x%02x%02x" $r $g $b
+    local r=$1 g=$2 b=$3
+    (( r < 0 )) && r=0
+    (( r > 255 )) && r=255
+    (( g < 0 )) && g=0
+    (( g > 255 )) && g=255
+    (( b < 0 )) && b=0
+    (( b > 255 )) && b=255
+    printf "%02x%02x%02x" "$r" "$g" "$b"
 }
 
 change_shade() {
-    local hex_color=$1
+    local hex_input="${1#\#}"
     local shade=$2
-    hex_input=$1
-    r=$((16#${hex_input:0:2}))
-    g=$((16#${hex_input:2:2}))
-    b=$((16#${hex_input:4:2}))
+    local r=$((16#${hex_input:0:2} + shade))
+    local g=$((16#${hex_input:2:2} + shade))
+    local b=$((16#${hex_input:4:2} + shade))
 
-    r=$((r + shade))
-    g=$((g + shade))
-    b=$((b + shade))
-
-    rgb2hex $r $g $b
+    rgb2hex "$r" "$g" "$b"
 }
 
 restart_scripts=()
-restart_file=$(mktemp)
+run_tmp_dir=$(mktemp -d)
+restart_file="$run_tmp_dir/restarts"
+: > "$restart_file"
+trap 'rm -rf "$run_tmp_dir"' EXIT
 export restart_file
 require_restart() {
-    echo "$1" >> "$restart_file"
+    printf '%s\n' "$1" >> "$restart_file"
 }
 
 export -f rgb2hex hex2rgb change_shade require_restart
@@ -158,6 +160,23 @@ export primary_background primary_foreground cursor_color selection_foreground s
 export normal_black normal_red normal_green normal_yellow normal_blue normal_magenta normal_cyan normal_white
 export bright_black bright_red bright_green bright_yellow bright_blue bright_magenta bright_cyan bright_white
 
+# Export optional Omarchy 4 semantic palette keys once so hooklettes do not need to re-parse colors.toml
+theme_accent=$(extract_color "accent" || true)
+theme_accent="${theme_accent:-$normal_blue}"
+theme_orange=$(extract_color "orange" "bright_yellow" "yellow" || true)
+theme_orange="${theme_orange:-$normal_yellow}"
+theme_darker_background=$(extract_color "darker_background" || true)
+theme_dark_background=$(extract_color "dark_background" || true)
+theme_lighter_background=$(extract_color "lighter_background" || true)
+theme_selection=$(extract_color "selection" "selection_background" || true)
+theme_muted=$(extract_color "muted" || true)
+theme_dark_foreground=$(extract_color "dark_foreground" || true)
+theme_light_foreground=$(extract_color "light_foreground" || true)
+theme_bright_foreground=$(extract_color "bright_foreground" || true)
+
+export theme_accent theme_orange theme_darker_background theme_dark_background theme_lighter_background
+export theme_selection theme_muted theme_dark_foreground theme_light_foreground theme_bright_foreground
+
 rgb_primary_foreground=$(hex2rgb "$primary_foreground") || exit 1
 rgb_primary_background=$(hex2rgb "$primary_background") || exit 1
 rgb_normal_black=$(hex2rgb "$normal_black") || exit 1
@@ -186,26 +205,44 @@ export rgb_bright_black rgb_bright_red rgb_bright_green rgb_bright_yellow rgb_br
 hooks_dir="$HOME/.config/omarchy/hooks/theme-hook.d"
 
 if [[ -d "$hooks_dir" ]]; then
+    hook_list=()
+    hook_pids=()
+    hook_logs=()
+
     for hook in "$hooks_dir"/*.sh; do
         if [[ -f "$hook" && -x "$hook" ]]; then
-            if ! "$hook" "$@"; then
-                error "Hook $(basename "$hook") failed!" >&2
-            fi
+            idx=${#hook_list[@]}
+            log_file="$run_tmp_dir/hook-${idx}.log"
+            hook_list+=("$hook")
+            hook_logs+=("$log_file")
+            "$hook" "$@" >"$log_file" 2>&1 &
+            hook_pids+=("$!")
         fi
     done
 
-    if [[ -f "$restart_file" ]]; then
-        mapfile -t restart_scripts < "$restart_file"
-        rm -f "$restart_file"
+    for idx in "${!hook_list[@]}"; do
+        hook="${hook_list[$idx]}"
+        log_file="${hook_logs[$idx]}"
+        if ! wait "${hook_pids[$idx]}"; then
+            [[ -s "$log_file" ]] && cat "$log_file"
+            warning "Hook $(basename "$hook") failed!" >&2
+        else
+            [[ -s "$log_file" ]] && cat "$log_file"
+        fi
+    done
+
+    if [[ -s "$restart_file" ]]; then
+        mapfile -t restart_scripts < <(sort -u "$restart_file")
     fi
     if [[ ${#restart_scripts[@]} -gt 0 ]]; then
         running=()
         for app in "${restart_scripts[@]}"; do
-            if pgrep -x "$app" > /dev/null; then
+            [[ -n "$app" ]] || continue
+            if pgrep -x "$app" > /dev/null 2>&1; then
                 running+=("${app^}")
             fi
         done
-        if [[ ${#running[@]} -gt 0 ]]; then
+        if [[ ${#running[@]} -gt 0 ]] && command -v notify-send >/dev/null 2>&1; then
             apps=""
             for app in "${running[@]}"; do
                 apps+="- $app"$'\n'
@@ -213,6 +250,4 @@ if [[ -d "$hooks_dir" ]]; then
             notify-send "Omarchy Theme Hook" "The following apps require a restart to apply theme:\n\n$apps"
         fi
     fi
-else
-    rm -f "$restart_file"
 fi
