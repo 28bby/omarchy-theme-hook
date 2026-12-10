@@ -33,20 +33,25 @@ is_light_theme() {
     fi
 
     if [[ -n "$theme_dir" ]]; then
-        local mode
-        mode=$(awk -F'=' '
-            {
-                k = $1
-                gsub(/^[[:space:]"'\'']+|[[:space:]"'\'']+$/, "", k)
-                if (k == "mode" || k == "theme_type") {
-                    v = $2
-                    sub(/#.*/, "", v)
-                    gsub(/^[[:space:]"'\'']+|[[:space:]"'\'']+$/, "", v)
-                    print v
-                    exit
+        local mode=""
+        if command -v omarchy-theme-color >/dev/null 2>&1; then
+            mode=$(omarchy-theme-color --file "$theme_dir/colors.toml" mode 2>/dev/null || true)
+        fi
+        if [[ -z "$mode" ]]; then
+            mode=$(awk -F'=' '
+                {
+                    k = $1
+                    gsub(/^[[:space:]"'\'']+|[[:space:]"'\'']+$/, "", k)
+                    if (k == "mode" || k == "theme_type") {
+                        v = $2
+                        sub(/#.*/, "", v)
+                        gsub(/^[[:space:]"'\'']+|[[:space:]"'\'']+$/, "", v)
+                        print v
+                        exit
+                    }
                 }
-            }
-        ' "$theme_dir/colors.toml")
+            ' "$theme_dir/colors.toml")
+        fi
         [[ "$mode" == "light" ]] && return 0
         [[ "$mode" == "dark" ]] && return 1
         [[ -f "$theme_dir/light.mode" ]] && return 0

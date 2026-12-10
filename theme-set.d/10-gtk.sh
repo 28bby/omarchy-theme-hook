@@ -2,8 +2,8 @@
 
 output_file="${omarchy_theme_dir:-$HOME/.config/omarchy/current/theme}/gtk.css"
 light_file="${omarchy_theme_dir:-$HOME/.config/omarchy/current/theme}/light.mode"
-gtk3_dir="$HOME/.config/gtk-3.0"
-gtk4_dir="$HOME/.config/gtk-4.0"
+gtk3_dir="${XDG_CONFIG_HOME:-$HOME/.config}/gtk-3.0"
+gtk4_dir="${XDG_CONFIG_HOME:-$HOME/.config}/gtk-4.0"
 gtk3_file="$gtk3_dir/gtk.css"
 gtk4_file="$gtk4_dir/gtk.css"
 
@@ -186,19 +186,34 @@ if [ ! -d "$gtk4_dir" ]; then
 fi
 
 if [ -f "$output_file" ]; then
-    if [ ! -f "$gtk3_dir/gtk.css.backup" ]; then
+    if [ -f "$gtk3_file" ] && [ ! -f "$gtk3_dir/gtk.css.backup" ]; then
         cp "$gtk3_file" "$gtk3_dir/gtk.css.backup"
     fi
     cp -f "$output_file" "$gtk3_file"
 
-    if [ ! -f "$gtk4_dir/gtk.css.backup" ]; then
+    if [ -f "$gtk4_file" ] && [ ! -f "$gtk4_dir/gtk.css.backup" ]; then
         cp "$gtk4_file" "$gtk4_dir/gtk.css.backup"
     fi
     cp -f "$output_file" "$gtk4_file"
 else
     create_dynamic_theme
-    cp "$output_file" "$gtk3_file"
-    cp "$output_file" "$gtk4_file"
+    cp -f "$output_file" "$gtk3_file"
+    cp -f "$output_file" "$gtk4_file"
+fi
+
+# Preserve Omarchy 4.6's GTK4 glass backdrop blur block when Window Glassy is enabled.
+# Markers match /usr/share/omarchy/bin/omarchy-theme-set-glass so toggling glassy off removes it cleanly.
+omarchy_state_dir="${XDG_STATE_HOME:-$HOME/.local/state}/omarchy"
+omarchy_path="${OMARCHY_PATH:-/usr/share/omarchy}"
+glass_css="$omarchy_path/default/gtk/glass.css"
+if [[ -f "$omarchy_state_dir/toggles/hypr/window-glassy.lua" && -f "$glass_css" ]]; then
+    if ! grep -qF "/* omarchy-glass begin" "$gtk4_file" 2>/dev/null; then
+        if [[ -s "$gtk4_file" && -n $(tail -c 1 "$gtk4_file") ]]; then
+            printf '\n/* omarchy-glass begin after a line without a newline */\n@import url("file://%s");\n/* omarchy-glass end */\n' "$glass_css" >> "$gtk4_file"
+        else
+            printf '/* omarchy-glass begin */\n@import url("file://%s");\n/* omarchy-glass end */\n' "$glass_css" >> "$gtk4_file"
+        fi
+    fi
 fi
 
 has_gtk_theme() {
