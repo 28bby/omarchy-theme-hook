@@ -125,6 +125,7 @@ luminance() {
 bg_lum=$(luminance "$primary_background")
 fg_lum=$(luminance "$primary_foreground")
 brand_lum=$(luminance "$theme_accent")
+magenta_lum=$(luminance "$normal_magenta")
 light_file="$theme_dir/light.mode"
 
 c_bg1="#${primary_background}"
@@ -169,6 +170,12 @@ else
     b_on_brand="$lightest_color"
 fi
 
+if (( magenta_lum >= 128 )); then
+    c_on_magenta="$darkest_color"
+else
+    c_on_magenta="$lightest_color"
+fi
+
 # Brand/accent derived shades from the theme's accent color
 b_brand="#${theme_accent}"
 b_brand_hover="color-mix(in srgb, ${b_brand} 82%, ${lightest_color})"
@@ -193,7 +200,21 @@ else
     b_brand_surface_pressed="${b_brand_pressed}"
 fi
 b_brand_static="${b_brand_surface}"
+# Own sent message bubble: exact pure theme magenta (#ad8ee6 in Tokyo Night, matching btop/terminal)
+c_my_msg_bg="#${normal_magenta}"
+c_my_msg_bg_hover="#${bright_magenta}"
 b_compound_stroke="${b_brand_hover}"
+
+# Follow the active Omarchy monospace system font for a crisp TUI aesthetic (OpenCode / Folio style)
+omarchy_font=""
+if command -v omarchy-font-current >/dev/null 2>&1; then
+    omarchy_font=$(omarchy-font-current 2>/dev/null | head -n 1 || true)
+fi
+if [[ -n "$omarchy_font" ]]; then
+    c_font_family="\"${omarchy_font}\", \"JetBrainsMono Nerd Font\", ui-monospace, monospace, \"Noto Color Emoji\""
+else
+    c_font_family="\"JetBrainsMono Nerd Font\", ui-monospace, monospace, \"Noto Color Emoji\""
+fi
 b_compound_stroke_hover="#${bright_white}"
 
 mkdir -p "$(dirname "$output_file")"
@@ -397,8 +418,51 @@ cat > "$output_file" << CSSEOF
   --colorStatusDangerForeground1: #${normal_red} !important;
   --colorStatusDangerForeground2: #${bright_red} !important;
 
-  --shadow4: 0 1px 3px rgba(0, 0, 0, 0.12) !important;
-  --shadow8: 0 2px 6px rgba(0, 0, 0, 0.14) !important;
+  /* Omarchy sharp squared geometry, compact TUI typography & flat surfaces */
+  --fontFamilyBase: ${c_font_family} !important;
+  --fontFamilyMonospace: ${c_font_family} !important;
+  --fontFamilyNumeric: ${c_font_family} !important;
+
+  /* Scale monospace down to match OpenCode / terminal density (monospace looks larger at 14px) */
+  --fontSizeBase100: 10px !important;
+  --fontSizeBase200: 11px !important;
+  --fontSizeBase300: 12px !important;
+  --fontSizeBase400: 13px !important;
+  --fontSizeBase500: 14px !important;
+  --fontSizeBase600: 16px !important;
+  --lineHeightBase200: 15px !important;
+  --lineHeightBase300: 17px !important;
+  --lineHeightBase400: 19px !important;
+
+  --borderRadiusNone: 0px !important;
+  --borderRadiusSmall: 0px !important;
+  --borderRadiusMedium: 0px !important;
+  --borderRadiusLarge: 0px !important;
+  --borderRadiusXLarge: 0px !important;
+
+  --shadow2: none !important;
+  --shadow4: none !important;
+  --shadow8: none !important;
+  --shadow16: none !important;
+  --shadow28: none !important;
+  --shadow64: none !important;
+}
+
+/* ── Omarchy TUI typography (compact OpenCode-style monospace rhythm) ── */
+.fui-FluentProvider,
+.fui-FluentProvider button,
+.fui-FluentProvider input,
+.fui-FluentProvider textarea,
+.fui-FluentProvider [contenteditable="true"] {
+  font-family: ${c_font_family} !important;
+  font-variant-ligatures: contextual;
+  letter-spacing: -0.02em;
+  word-spacing: -0.08em;
+}
+
+/* ── Razor-sharp 0px squared geometry on all UI boxes (keep avatars, presence dots & radios circular) ── */
+.fui-FluentProvider *:not(.fui-Avatar):not(.fui-Avatar *):not(.fui-PresenceBadge):not(.fui-PresenceBadge *):not([role="radio"]):not([role="radio"] *):not([role="switch"]):not([role="switch"] *):not([class*="Avatar"]):not([class*="avatar"]):not([class*="presence" i]):not([class*="Presence"]):not([class*="Status"]):not(img):not(svg):not(circle) {
+  border-radius: 0px !important;
 }
 
 /* ── Title bar ── */
@@ -406,6 +470,7 @@ cat > "$output_file" << CSSEOF
 .fui-FluentProvider [data-tid="title-bar"],
 .fui-FluentProvider [data-testid="titlebar"] {
   background-color: ${c_bg_rail} !important;
+  border-bottom: 1px solid ${c_stroke2} !important;
 }
 
 /* ── App bar (left icon rail / drawer) — uniform background top to bottom ── */
@@ -422,6 +487,9 @@ cat > "$output_file" << CSSEOF
 .fui-FluentProvider .fui-DrawerBody,
 .fui-FluentProvider nav[aria-label] {
   background-color: ${c_bg_rail} !important;
+}
+.fui-FluentProvider [data-tid="app-layout-area--nav"] {
+  border-right: 1px solid ${c_stroke2} !important;
 }
 
 /* ── Sidebar / chat list (darker surface matching IDE/shell chrome) ── */
@@ -473,30 +541,44 @@ cat > "$output_file" << CSSEOF
   background-color: ${c_bg3} !important;
 }
 
-/* Sidebar section headings (Favorites, Chats), timestamps & filter pills */
+/* Sidebar section headings (FAVORITES, CHATS — Folio/Disktree tracked uppercase), timestamps & filter chips */
 .fui-FluentProvider [data-testid="simple-collab-rail"] h2,
 .fui-FluentProvider [data-tid="sidebar"] h2,
 .fui-FluentProvider [data-tid="chat-list-section-header"],
 .fui-FluentProvider [data-testid="simple-collab-rail"] [role="button"][aria-expanded],
 .fui-FluentProvider [data-tid="sidebar"] [role="button"][aria-expanded] {
-  color: #${bright_cyan} !important;
+  color: #${normal_cyan} !important;
+  text-transform: uppercase !important;
+  letter-spacing: 0.08em !important;
+  font-size: 11px !important;
+  font-weight: 600 !important;
 }
 .fui-FluentProvider [data-testid="simple-collab-rail"] time,
 .fui-FluentProvider [data-tid="sidebar"] time,
 .fui-FluentProvider [data-testid="simple-collab-rail"] [data-tid*="timestamp"],
 .fui-FluentProvider [data-tid="sidebar"] [data-tid*="timestamp"] {
-  color: #${theme_orange} !important;
+  color: #${normal_yellow} !important;
+  font-size: 11px !important;
 }
 .fui-FluentProvider [data-testid="simple-collab-rail"] [data-tid="chat-pane-header"] button svg,
 .fui-FluentProvider [data-tid="sidebar"] [data-tid="chat-pane-header"] button svg {
-  color: #${normal_cyan} !important;
-  fill: #${normal_cyan} !important;
+  color: ${b_brand} !important;
+  fill: ${b_brand} !important;
+}
+.fui-FluentProvider [data-testid="simple-collab-rail"] button[aria-pressed],
+.fui-FluentProvider [data-tid="sidebar"] button[aria-pressed] {
+  background-color: ${c_bg2} !important;
+  border: 1px solid ${c_stroke2} !important;
+  color: ${c_fg2} !important;
+  font-size: 11px !important;
+  padding: 2px 8px !important;
+  min-height: 22px !important;
 }
 .fui-FluentProvider [data-testid="simple-collab-rail"] button[aria-pressed="true"],
 .fui-FluentProvider [data-tid="sidebar"] button[aria-pressed="true"] {
-  background-color: #${normal_magenta} !important;
-  border-color: #${normal_magenta} !important;
-  color: ${b_on_brand} !important;
+  background-color: ${b_brand_surface} !important;
+  border-color: ${b_brand} !important;
+  color: ${c_fg1} !important;
 }
 
 /* ── Search box, inputs, popovers, menus & floating reaction toolbar ── */
@@ -552,7 +634,7 @@ cat > "$output_file" << CSSEOF
 .fui-FluentProvider [data-tid="reaction-picker-bar"],
 .fui-FluentProvider [role="menu"] {
   background-color: ${c_bg2} !important;
-  border-color: ${c_stroke1} !important;
+  border: 1px solid ${c_stroke1} !important;
   color: ${c_fg1} !important;
 }
 .fui-FluentProvider .fui-Tooltip__content,
@@ -621,12 +703,12 @@ cat > "$output_file" << CSSEOF
 .fui-FluentProvider [data-tid="entity-header"] [aria-label*="Call" i] svg,
 .fui-FluentProvider [data-tid="entity-header"] [aria-label*="Video" i] svg,
 .fui-FluentProvider [data-tid="entity-header"] [aria-label*="Llamada" i] svg {
-  color: #${normal_green} !important;
-  fill: #${normal_green} !important;
+  color: ${b_brand} !important;
+  fill: ${b_brand} !important;
 }
 .fui-FluentProvider [data-tid="entity-header"] button:hover svg {
-  color: #${bright_cyan} !important;
-  fill: #${bright_cyan} !important;
+  color: #${bright_blue} !important;
+  fill: #${bright_blue} !important;
 }
 
 /* ── Message pane ── */
@@ -634,11 +716,42 @@ cat > "$output_file" << CSSEOF
 .fui-FluentProvider [data-tid="message-pane-body"] {
   background-color: ${c_bg1} !important;
 }
+.fui-FluentProvider [data-tid="message-pane-body"],
+.fui-FluentProvider [data-tid="chat-pane-list"] {
+  padding-bottom: 16px !important;
+}
 
-/* ── Compose box ── */
+/* ── Compose box (compact footer + single uniform OpenCode prompt bar matching received messages) ── */
+.fui-FluentProvider [data-tid="message-pane-footer"],
+.fui-FluentProvider [data-tid="chat-pane-compose-message-footer"],
+.fui-FluentProvider [data-tid="compose"] {
+  background-color: transparent !important;
+  background-image: none !important;
+  padding-top: 4px !important;
+  padding-bottom: 6px !important;
+  margin-top: 0 !important;
+  margin-bottom: 0 !important;
+  min-height: 0 !important;
+}
+/* Outer compose bar wrapping BOTH the text area and the right-side action icons */
+.fui-FluentProvider div:not([data-tid="app-layout-area--main"]):not([data-tid="message-pane-body"]):not([data-tid="message-pane-footer"]):not([data-tid="chat-pane-compose-message-footer"]):not([data-tid="compose"]):not(:has([data-tid="chat-pane-message"])):has(> div > [data-tid="ckeditor"]):has([data-tid="newMessageCommands-send"], [data-tid="send-message-button"], [aria-label*="Send" i], [aria-label*="Enviar" i]) {
+  background-color: ${c_bg2} !important;
+  border: 1px solid ${c_stroke2} !important;
+  border-left: 3px solid #${normal_magenta} !important;
+  padding: 0 !important;
+  min-height: 36px !important;
+}
+.fui-FluentProvider div:not([data-tid="app-layout-area--main"]):not([data-tid="message-pane-body"]):not([data-tid="message-pane-footer"]):not([data-tid="chat-pane-compose-message-footer"]):not([data-tid="compose"]):not(:has([data-tid="chat-pane-message"])):has(> div > [data-tid="ckeditor"]):has([data-tid="newMessageCommands-send"], [data-tid="send-message-button"], [aria-label*="Send" i], [aria-label*="Enviar" i]):focus-within {
+  border-color: ${c_stroke1} !important;
+  border-left-color: ${b_brand} !important;
+}
+/* Keep inner editor wrapper seamless inside the single uniform compose bar */
+.fui-FluentProvider div:has(> [data-tid="ckeditor"]):not(:has([data-tid="newMessageCommands-send"], [data-tid="send-message-button"])),
 .fui-FluentProvider [data-tid="ckeditor"],
 .fui-FluentProvider [data-tid="newMessage"] {
   background-color: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
 }
 
 .fui-FluentProvider [data-tid="ckeditor"] [data-placeholder]::before,
@@ -652,47 +765,108 @@ cat > "$output_file" << CSSEOF
 .fui-FluentProvider [data-tid="send-message-button"] svg,
 .fui-FluentProvider [aria-label*="Send" i] svg,
 .fui-FluentProvider [aria-label*="Enviar" i] svg {
-  color: #${normal_green} !important;
-  fill: #${normal_green} !important;
+  color: ${b_brand} !important;
+  fill: ${b_brand} !important;
 }
 .fui-FluentProvider [data-tid="newMessageCommands-send"]:hover svg,
 .fui-FluentProvider [data-tid="send-message-button"]:hover svg {
-  color: #${bright_green} !important;
-  fill: #${bright_green} !important;
+  color: #${bright_blue} !important;
+  fill: #${bright_blue} !important;
 }
 
-/* ── Chat messages ── */
+/* ── Chat messages (compact, consistently spaced TUI blocks) ── */
 /* Let Teams' own background-color (--colorNeutralBackground2) style received text bubbles
    so standalone jumbo emojis, stickers, and GIFs remain transparent without a forced box. */
 .fui-FluentProvider .fui-ChatMessage__body {
+  border: none !important;
+  border-left: 2px solid #${normal_cyan} !important;
   color: ${c_fg1} !important;
+  font-size: 12px !important;
+  line-height: 1.4 !important;
+  padding: 6px 10px !important;
+  margin-top: 2px !important;
+  margin-bottom: 0px !important;
+  width: min(520px, 38vw) !important;
+  min-width: min(520px, 38vw) !important;
+  max-width: min(520px, 38vw) !important;
+  box-sizing: border-box !important;
+}
+/* Group chats: compact 20px avatar inline with the author header above the box,
+   and align BOTH first and consecutive messages onto one exact vertical left rail */
+.fui-FluentProvider [data-tid="message-pane-body"]:has(.fui-ChatMessage__avatar) .fui-ChatMessage:has(.fui-ChatMessage__avatar) .fui-ChatMessage__body {
+  margin-left: -30px !important;
+  margin-top: 6px !important;
+}
+.fui-FluentProvider [data-tid="message-pane-body"]:has(.fui-ChatMessage__avatar) .fui-ChatMessage:not(:has(.fui-ChatMessage__avatar)) .fui-ChatMessage__body {
+  margin-left: -34px !important;
+  margin-top: -3px !important;
+  padding-top: 3px !important;
+}
+.fui-FluentProvider .fui-ChatMessage:has(.fui-ChatMessage__avatar) .fui-ChatMessage__author {
+  margin-left: -2px !important;
+  margin-bottom: 2px !important;
+}
+.fui-FluentProvider .fui-ChatMessage__avatar {
+  position: relative !important;
+  z-index: 2 !important;
+  width: 20px !important;
+  height: 20px !important;
+  min-width: 20px !important;
+  align-self: start !important;
+  transform: translate(-10px, -25px) !important;
+  overflow: visible !important;
+}
+.fui-FluentProvider .fui-ChatMessage__avatar .fui-Avatar,
+.fui-FluentProvider .fui-ChatMessage__avatar [class*="Avatar"] {
+  width: 20px !important;
+  height: 20px !important;
+  min-width: 20px !important;
+  font-size: 9px !important;
+  line-height: 20px !important;
+  letter-spacing: -0.04em !important;
+}
+
+/* Allow continuation messages to close the vertical gap without clipping */
+.fui-FluentProvider [data-tid="chat-pane-item"]:has(.fui-ChatMessage),
+.fui-FluentProvider div:has(> [data-tid="chat-pane-item"] .fui-ChatMessage),
+.fui-FluentProvider div:has(> .fui-ChatMessage),
+.fui-FluentProvider .fui-ChatMessage {
+  overflow: visible !important;
 }
 
 /* Message authors, timestamps, date dividers, links, mentions & code */
 .fui-FluentProvider [data-tid="message-author-name"],
 .fui-FluentProvider .fui-ChatMessage__author,
 .fui-FluentProvider .fui-ChatMessage__author * {
-  color: #${bright_magenta} !important;
+  color: #${bright_cyan} !important;
+  font-size: 12px !important;
+  font-weight: 600 !important;
 }
 .fui-FluentProvider [data-tid="message-pane-body"] time,
 .fui-FluentProvider [data-tid="message-pane-body"] [data-tid*="timestamp"],
 .fui-FluentProvider [data-tid="message-pane-body"] [data-tid*="edited"],
 .fui-FluentProvider .fui-ChatMessage__timestamp,
 .fui-FluentProvider .fui-ChatMyMessage__timestamp {
-  color: #${theme_orange} !important;
+  color: #${normal_yellow} !important;
+  font-size: 11px !important;
 }
 .fui-FluentProvider [data-tid="message-divider"],
 .fui-FluentProvider [data-tid="message-pane-body"] .fui-Divider {
   color: #${normal_yellow} !important;
+  text-transform: uppercase !important;
+  letter-spacing: 0.08em !important;
+  font-size: 11px !important;
 }
 .fui-FluentProvider [data-tid="message-pane-body"] a,
 .fui-FluentProvider [data-tid="message-pane-body"] [data-tid*="translate"],
 .fui-FluentProvider [data-tid="message-pane-body"] button[aria-label*="Translate" i],
 .fui-FluentProvider .fui-Link {
-  color: #${bright_cyan} !important;
+  color: #${bright_blue} !important;
 }
 .fui-FluentProvider .fui-ChatMessage__body code,
-.fui-FluentProvider .fui-ChatMessage__body pre {
+.fui-FluentProvider .fui-ChatMessage__body pre,
+.fui-FluentProvider .fui-ChatMyMessage__body code,
+.fui-FluentProvider .fui-ChatMyMessage__body pre {
   background-color: ${c_bg_rail} !important;
   color: #${normal_green} !important;
   border: 1px solid ${c_stroke2} !important;
@@ -702,33 +876,43 @@ cat > "$output_file" << CSSEOF
   color: #${bright_yellow} !important;
   background-color: color-mix(in srgb, #${bright_yellow} 16%, transparent) !important;
 }
+.fui-FluentProvider .fui-ChatMyMessage__body [itemtype*="Mention"],
+.fui-FluentProvider .fui-ChatMyMessage__body [data-tid*="mention"] {
+  color: ${c_on_magenta} !important;
+  background-color: color-mix(in srgb, ${c_on_magenta} 16%, transparent) !important;
+}
 
-/* Own sent messages: vivid theme accent bubble with crisp computed contrast */
+/* Own sent messages: pure theme magenta bubble (exact colors.toml purple, borderless, compact TUI block) */
 .fui-FluentProvider .fui-ChatMyMessage__body {
-  background-color: ${b_brand} !important;
-  border: 1px solid ${b_brand_hover} !important;
-  color: ${b_on_brand} !important;
+  background-color: ${c_my_msg_bg} !important;
+  border: none !important;
+  color: ${c_on_magenta} !important;
+  font-size: 12px !important;
+  line-height: 1.4 !important;
+  padding: 6px 10px !important;
+  margin-top: 2px !important;
+  margin-bottom: 0px !important;
   /* Teams paints own sent messages with a hardcoded purple gradient */
   background-image: none !important;
 }
 .fui-FluentProvider .fui-ChatMyMessage__body,
-.fui-FluentProvider .fui-ChatMyMessage__body * {
-  color: ${b_on_brand} !important;
+.fui-FluentProvider .fui-ChatMyMessage__body *:not(code):not(pre) {
+  color: ${c_on_magenta} !important;
 }
 .fui-FluentProvider .fui-ChatMyMessage__body a,
 .fui-FluentProvider .fui-ChatMyMessage__body:hover a {
-  color: ${b_on_brand} !important;
+  color: ${c_on_magenta} !important;
   text-decoration: underline !important;
 }
 
 /* Hover state for own sent messages */
 .fui-FluentProvider .fui-ChatMyMessage__body:hover {
-  background-color: ${b_brand_hover} !important;
-  border-color: ${c_fg1} !important;
+  background-color: ${c_my_msg_bg_hover} !important;
+  border-color: transparent !important;
 }
 .fui-FluentProvider .fui-ChatMyMessage__body:hover,
-.fui-FluentProvider .fui-ChatMyMessage__body:hover * {
-  color: ${b_on_brand} !important;
+.fui-FluentProvider .fui-ChatMyMessage__body:hover *:not(code):not(pre) {
+  color: ${c_on_magenta} !important;
 }
 
 /* Inline message edit mode: use editor surface + readable foreground instead of sent-bubble contrast */
@@ -770,6 +954,12 @@ cat > "$output_file" << CSSEOF
   background-color: transparent !important;
   border-color: transparent !important;
   border: none !important;
+  padding: 0 !important;
+  margin-left: 0 !important;
+  min-height: 0 !important;
+  width: auto !important;
+  min-width: 0 !important;
+  max-width: none !important;
 }
 
 /* Reply/quote cards: fill the entire quote wrapper uniformly (including behind the accent bar) */
@@ -780,7 +970,7 @@ cat > "$output_file" << CSSEOF
 .fui-FluentProvider [data-tid="quoted-reply-card"] {
   background-color: ${c_bg_rail} !important;
   border-color: ${c_stroke2} !important;
-  border-radius: 4px !important;
+  border-radius: 0px !important;
 }
 .fui-FluentProvider [data-tid="quoted-reply-card"],
 .fui-FluentProvider [data-tid="quoted-reply-card"] *,
@@ -792,20 +982,91 @@ cat > "$output_file" << CSSEOF
   color: ${c_fg1} !important;
 }
 
-/* Reaction counts / pills + "More reactions" button */
+/* File attachment cards inside messages (keep legible on both received and sent bubbles) */
+.fui-FluentProvider [data-tid="file-chiclet"],
+.fui-FluentProvider [data-tid*="file-card" i],
+.fui-FluentProvider [data-tid*="attachment-card" i],
+.fui-FluentProvider .fui-ChatMyMessage__body [data-tid="file-chiclet"],
+.fui-FluentProvider .fui-ChatMyMessage__body [data-tid*="file-card" i],
+.fui-FluentProvider .fui-ChatMyMessage__body [data-tid*="attachment" i][role="group"],
+.fui-FluentProvider .fui-ChatMyMessage__body [data-tid*="attachment" i] [role="button"] {
+  background-color: ${c_bg_rail} !important;
+  border: 1px solid ${c_stroke2} !important;
+  color: ${c_fg1} !important;
+}
+.fui-FluentProvider [data-tid="file-chiclet"] *,
+.fui-FluentProvider .fui-ChatMyMessage__body [data-tid="file-chiclet"] *,
+.fui-FluentProvider .fui-ChatMyMessage__body:hover [data-tid="file-chiclet"] *,
+.fui-FluentProvider .fui-ChatMyMessage__body [data-tid*="file-card" i] *,
+.fui-FluentProvider .fui-ChatMyMessage__body:hover [data-tid*="file-card" i] *,
+.fui-FluentProvider .fui-ChatMyMessage__body [data-tid*="attachment" i] *,
+.fui-FluentProvider .fui-ChatMyMessage__body:hover [data-tid*="attachment" i] * {
+  color: ${c_fg1} !important;
+}
+
+/* Reaction bar: full-bleed greyish-purple footer attached flush to the bottom of the message */
+.fui-FluentProvider .fui-ChatMessage__reactions,
+.fui-FluentProvider .fui-ChatMyMessage__reactions,
+.fui-FluentProvider [data-tid="message-reactions"] {
+  background-color: color-mix(in srgb, #${normal_magenta} 16%, ${c_bg2}) !important;
+  display: flex !important;
+  align-items: center !important;
+  gap: 2px !important;
+  width: calc(100% + 20px) !important;
+  min-width: calc(100% + 20px) !important;
+  height: auto !important;
+  min-height: 24px !important;
+  padding: 2px 6px !important;
+  margin: 6px -10px -6px -10px !important;
+  box-sizing: border-box !important;
+  top: 0 !important;
+  bottom: auto !important;
+  transform: none !important;
+}
+.fui-FluentProvider .fui-ChatMessage__reactions {
+  justify-content: flex-start !important;
+}
+.fui-FluentProvider .fui-ChatMyMessage__reactions {
+  justify-content: flex-end !important;
+}
+.fui-FluentProvider .fui-ChatMessage__reactions > *,
+.fui-FluentProvider .fui-ChatMyMessage__reactions > *,
+.fui-FluentProvider [data-tid="message-reactions"] > * {
+  gap: 2px !important;
+  column-gap: 2px !important;
+}
 .fui-FluentProvider [data-tid="diverse-reaction-pill-button"],
 .fui-FluentProvider [data-tid="add-reaction-picker-entry-point-button"] {
-  background-color: ${c_bg2} !important;
+  background-color: transparent !important;
   color: ${c_fg1} !important;
+  border: none !important;
+  box-shadow: none !important;
+  margin: 0 !important;
+  padding: 1px 4px !important;
+  gap: 4px !important;
+  min-width: auto !important;
+  min-height: 20px !important;
+  height: 20px !important;
+  font-size: 11px !important;
+}
+.fui-FluentProvider [data-tid="diverse-reaction-pill-button"]:hover,
+.fui-FluentProvider [data-tid="add-reaction-picker-entry-point-button"]:hover {
+  background-color: color-mix(in srgb, #${normal_magenta} 28%, ${c_bg2}) !important;
 }
 .fui-FluentProvider [data-tid="diverse-reaction-pill-button"] .fui-StyledText,
-.fui-FluentProvider [data-tid="diverse-reaction-pill-button"] * {
+.fui-FluentProvider [data-tid="diverse-reaction-pill-button"] *,
+.fui-FluentProvider .fui-ChatMyMessage__body [data-tid="diverse-reaction-pill-button"] *,
+.fui-FluentProvider .fui-ChatMyMessage__body:hover [data-tid="diverse-reaction-pill-button"] * {
   color: ${c_fg1} !important;
+  font-size: 11px !important;
+  font-weight: 600 !important;
 }
 .fui-FluentProvider [data-tid="add-reaction-picker-entry-point-icon"],
-.fui-FluentProvider [data-tid="add-reaction-picker-entry-point-icon"] * {
-  fill: ${c_fg1} !important;
-  color: ${c_fg1} !important;
+.fui-FluentProvider [data-tid="add-reaction-picker-entry-point-icon"] *,
+.fui-FluentProvider .fui-ChatMyMessage__body [data-tid="add-reaction-picker-entry-point-icon"] *,
+.fui-FluentProvider .fui-ChatMyMessage__body:hover [data-tid="add-reaction-picker-entry-point-icon"] * {
+  fill: ${c_fg2} !important;
+  color: ${c_fg2} !important;
 }
 
 /* ── Contact list / people rail ── */
@@ -818,7 +1079,25 @@ cat > "$output_file" << CSSEOF
   color: ${c_fg1} !important;
 }
 
-/* Initials-only avatars (no photo) */
+/* Initials-only avatars + Instagram-story style presence rings (replaces overlapping status dot) */
+.fui-FluentProvider .fui-Avatar {
+  overflow: visible !important;
+  border-radius: 50% !important;
+}
+.fui-FluentProvider .fui-Avatar,
+.fui-FluentProvider .fui-Avatar *,
+.fui-FluentProvider .fui-Avatar__image,
+.fui-FluentProvider .fui-Avatar__icon,
+.fui-FluentProvider .fui-Avatar__initials {
+  mask-image: none !important;
+  -webkit-mask-image: none !important;
+  clip-path: none !important;
+}
+.fui-FluentProvider .fui-Avatar__image,
+.fui-FluentProvider .fui-Avatar__icon,
+.fui-FluentProvider .fui-Avatar__initials {
+  border-radius: 50% !important;
+}
 .fui-FluentProvider .fui-Avatar__icon {
   background-color: ${b_brand} !important;
   color: ${b_on_brand} !important;
@@ -826,6 +1105,67 @@ cat > "$output_file" << CSSEOF
 .fui-FluentProvider .fui-Avatar__initials {
   color: ${b_on_brand} !important;
   background-color: transparent !important;
+}
+
+/* Hide the corner presence badge dot + its dark cutout backing (keep in DOM for :has() matching) */
+.fui-FluentProvider .fui-Avatar .fui-PresenceBadge,
+.fui-FluentProvider .fui-Avatar .fui-Avatar__badge,
+.fui-FluentProvider .fui-Avatar [class*="PresenceBadge"],
+.fui-FluentProvider .fui-Avatar [class*="badge" i],
+.fui-FluentProvider .fui-Avatar [data-tid*="presence" i],
+.fui-FluentProvider .fui-ChatMessage__avatar .fui-PresenceBadge,
+.fui-FluentProvider .fui-ChatMessage__avatar .fui-Avatar__badge,
+.fui-FluentProvider .fui-ChatMessage__avatar [class*="PresenceBadge"],
+.fui-FluentProvider .fui-ChatMessage__avatar [class*="badge" i],
+.fui-FluentProvider .fui-ChatMessage__avatar [data-tid*="presence" i] {
+  opacity: 0 !important;
+  background-color: transparent !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+  pointer-events: none !important;
+}
+
+/* Presence ring colors mapped from the active Omarchy theme */
+/* Offline / Unknown (default muted ring) */
+.fui-FluentProvider .fui-Avatar:has([aria-label*="Offline" i], [aria-label*="Desconectad" i], [aria-label*="Unknown" i], [aria-label*="Desconocid" i], [title*="Offline" i], [title*="Desconectad" i]),
+.fui-FluentProvider .fui-ChatMessage__avatar:has([aria-label*="Offline" i], [aria-label*="Desconectad" i], [aria-label*="Unknown" i], [aria-label*="Desconocid" i]) .fui-Avatar {
+  box-shadow: 0 0 0 1.5px ${c_bg_rail}, 0 0 0 3px ${c_stroke1} !important;
+}
+/* Available / Online (green ring) */
+.fui-FluentProvider .fui-Avatar:has([aria-label*="Available" i], [aria-label*="Disponible" i], [aria-label*="Online" i], [aria-label*="En línea" i], [title*="Available" i], [title*="Disponible" i]),
+.fui-FluentProvider .fui-ChatMessage__avatar:has([aria-label*="Available" i], [aria-label*="Disponible" i], [aria-label*="Online" i], [aria-label*="En línea" i]) .fui-Avatar {
+  box-shadow: 0 0 0 1.5px ${c_bg_rail}, 0 0 0 3px #${normal_green} !important;
+}
+/* Away / Be right back (yellow ring) */
+.fui-FluentProvider .fui-Avatar:has([aria-label*="Away" i], [aria-label*="Ausente" i], [aria-label*="Be right back" i], [aria-label*="Vuelvo enseguida" i], [title*="Away" i], [title*="Ausente" i]),
+.fui-FluentProvider .fui-ChatMessage__avatar:has([aria-label*="Away" i], [aria-label*="Ausente" i], [aria-label*="Be right back" i], [aria-label*="Vuelvo enseguida" i]) .fui-Avatar {
+  box-shadow: 0 0 0 1.5px ${c_bg_rail}, 0 0 0 3px #${normal_yellow} !important;
+}
+/* Busy / Do not disturb / In a call / Meeting / Presenting (red ring) */
+.fui-FluentProvider .fui-Avatar:has([aria-label*="Busy" i], [aria-label*="Ocupad" i], [aria-label*="Do not disturb" i], [aria-label*="No molestar" i], [aria-label*="In a call" i], [aria-label*="En una llamada" i], [aria-label*="In a meeting" i], [aria-label*="En una reunión" i], [aria-label*="Presenting" i], [aria-label*="Presentando" i], [title*="Busy" i], [title*="Ocupad" i], [title*="Do not disturb" i], [title*="No molestar" i]),
+.fui-FluentProvider .fui-ChatMessage__avatar:has([aria-label*="Busy" i], [aria-label*="Ocupad" i], [aria-label*="Do not disturb" i], [aria-label*="No molestar" i], [aria-label*="In a call" i], [aria-label*="In a meeting" i], [aria-label*="Presenting" i]) .fui-Avatar {
+  box-shadow: 0 0 0 1.5px ${c_bg_rail}, 0 0 0 3px #${normal_red} !important;
+}
+/* Out of office (magenta ring) */
+.fui-FluentProvider .fui-Avatar:has([aria-label*="Out of office" i], [aria-label*="Fuera de la oficina" i], [title*="Out of office" i], [title*="Fuera de la oficina" i]),
+.fui-FluentProvider .fui-ChatMessage__avatar:has([aria-label*="Out of office" i], [aria-label*="Fuera de la oficina" i]) .fui-Avatar {
+  box-shadow: 0 0 0 1.5px ${c_bg_rail}, 0 0 0 3px #${normal_magenta} !important;
+}
+/* Thinner gap ring on compact 20px chat message avatars so they blend seamlessly with the chat canvas */
+.fui-FluentProvider .fui-ChatMessage__avatar:has([aria-label*="Offline" i], [aria-label*="Desconectad" i], [aria-label*="Unknown" i], [aria-label*="Desconocid" i]) .fui-Avatar {
+  box-shadow: 0 0 0 1px ${c_bg1}, 0 0 0 2.5px ${c_stroke1} !important;
+}
+.fui-FluentProvider .fui-ChatMessage__avatar:has([aria-label*="Available" i], [aria-label*="Disponible" i], [aria-label*="Online" i], [aria-label*="En línea" i]) .fui-Avatar {
+  box-shadow: 0 0 0 1px ${c_bg1}, 0 0 0 2.5px #${normal_green} !important;
+}
+.fui-FluentProvider .fui-ChatMessage__avatar:has([aria-label*="Away" i], [aria-label*="Ausente" i], [aria-label*="Be right back" i], [aria-label*="Vuelvo enseguida" i]) .fui-Avatar {
+  box-shadow: 0 0 0 1px ${c_bg1}, 0 0 0 2.5px #${normal_yellow} !important;
+}
+.fui-FluentProvider .fui-ChatMessage__avatar:has([aria-label*="Busy" i], [aria-label*="Ocupad" i], [aria-label*="Do not disturb" i], [aria-label*="No molestar" i], [aria-label*="In a call" i], [aria-label*="In a meeting" i], [aria-label*="Presenting" i]) .fui-Avatar {
+  box-shadow: 0 0 0 1px ${c_bg1}, 0 0 0 2.5px #${normal_red} !important;
+}
+.fui-FluentProvider .fui-ChatMessage__avatar:has([aria-label*="Out of office" i], [aria-label*="Fuera de la oficina" i]) .fui-Avatar {
+  box-shadow: 0 0 0 1px ${c_bg1}, 0 0 0 2.5px #${normal_magenta} !important;
 }
 
 /* App bar / nav icons: preserve fill="none" bounding boxes while recoloring visible shapes */
@@ -855,7 +1195,7 @@ cat > "$output_file" << CSSEOF
   color: ${c_fg2} !important;
 }
 .fui-FluentProvider [data-tid="compose"] button:hover {
-  color: #${normal_yellow} !important;
+  color: ${b_brand} !important;
 }
 
 /* Nav / icon buttons keep our brand accent instead of Teams purple */
@@ -885,7 +1225,7 @@ cat > "$output_file" << CSSEOF
 }
 .fui-FluentProvider ::-webkit-scrollbar-thumb {
   background-color: ${c_stroke2} !important;
-  border-radius: 4px !important;
+  border-radius: 0px !important;
 }
 .fui-FluentProvider ::-webkit-scrollbar-thumb:hover {
   background-color: ${c_stroke1} !important;
