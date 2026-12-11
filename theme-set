@@ -266,11 +266,8 @@ if [[ -d "$hooks_dir" ]]; then
             fi
         done
         if [[ ${#running[@]} -gt 0 ]] && command -v notify-send >/dev/null 2>&1; then
-            apps=""
-            for app in "${running[@]}"; do
-                apps+="- $app"$'\n'
-            done
-            notify-send "Omarchy Theme Hook" "The following apps require a restart to apply theme:\n\n$apps"
+            apps=$(IFS=", "; printf '%s' "${running[*]}")
+            notify-send "Omarchy Theme Hook" "Restart to apply theme: $apps"
         fi
     fi
 fi
