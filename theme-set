@@ -34,26 +34,54 @@ fi
 export omarchy_theme_dir
 input_file="$omarchy_theme_dir/colors.toml"
 
-# Extract hex color value from colors.toml, trying each candidate key in order
-# (supports both Omarchy 3 ANSI keys color0..color15 and Omarchy 4 semantic keys).
-extract_color() {
-    local color_name val
-    for color_name in "$@"; do
-        val=$(awk -F'=' -v color="$color_name" '
+declare -A _omarchy_colors=()
+
+load_theme_colors() {
+    local k v
+    if command -v omarchy-theme-color >/dev/null 2>&1; then
+        while IFS=$'\t' read -r k v; do
+            [[ -n "$k" ]] && _omarchy_colors["$k"]="$v"
+        done < <(omarchy-theme-color --file "$input_file" --all 2>/dev/null)
+    fi
+
+    # Fallback single-pass parser for Omarchy 3.3 - 4.5 (without omarchy-theme-color)
+    if [[ ${#_omarchy_colors[@]} -eq 0 ]]; then
+        while IFS=$'\t' read -r k v; do
+            [[ -n "$k" ]] && _omarchy_colors["$k"]="$v"
+        done < <(awk -F'=' '
             {
                 k = $1
                 gsub(/^[[:space:]"'\'']+|[[:space:]"'\'']+$/, "", k)
-                if (k == color && match($0, /#([0-9a-fA-F]{6})/)) {
-                    print substr($0, RSTART + 1, 6)
-                    exit
+                if (k == "" || k ~ /^#/) next
+                v = substr($0, index($0, "=") + 1)
+                if (v ~ /["'\'']/) {
+                    sub(/^[^"'\'']*["'\'']/, "", v)
+                    sub(/["'\''].*$/, "", v)
+                } else {
+                    sub(/#.*/, "", v)
+                    gsub(/^[[:space:]]+|[[:space:]]+$/, "", v)
                 }
+                if (v != "") printf "%s\t%s\n", k, v
             }
         ' "$input_file")
-        if [[ -n "$val" ]]; then
+    fi
+}
+
+load_theme_colors
+
+# Extract hex color value from loaded colors.toml palette, trying each candidate key in order
+# (supports Omarchy 3 ANSI keys color0..color15, Omarchy 4 semantic keys, and short aliases).
+extract_color() {
+    local color_name val
+    for color_name in "$@"; do
+        val="${_omarchy_colors[$color_name]:-}"
+        val="${val#\#}"
+        if [[ "$val" =~ ^[0-9a-fA-F]{6}$ ]]; then
             printf '%s\n' "$val"
             return 0
         fi
     done
+    return 1
 }
 
 hex2rgb() {
@@ -98,26 +126,20 @@ require_restart() {
 
 export -f rgb2hex hex2rgb change_shade require_restart
 
-# Resolve theme mode (Omarchy 4 uses mode = "light"/"dark" in colors.toml;
-# Omarchy 3 uses a light.mode marker file).
-theme_mode=$(awk -F'=' '
-    {
-        k = $1
-        gsub(/^[[:space:]"'\'']+|[[:space:]"'\'']+$/, "", k)
-        if (k == "mode" || k == "theme_type") {
-            v = $2
-            sub(/#.*/, "", v)
-            gsub(/^[[:space:]"'\'']+|[[:space:]"'\'']+$/, "", v)
-            print v
-            exit
-        }
-    }
-' "$input_file")
+# Resolve theme mode: omarchy-theme-color already follows Omarchy 4.6 precedence
+# (mode -> theme_type -> light.mode -> background luminance auto-detect -> dark).
+theme_mode="${_omarchy_colors[mode]:-${_omarchy_colors[theme_type]:-}}"
 if [[ -z "$theme_mode" ]]; then
     if [[ -f "$omarchy_theme_dir/light.mode" ]]; then
         theme_mode="light"
     else
-        theme_mode="dark"
+        _bg_hex=$(extract_color "background" "bg" "color0" || true)
+        if [[ "$_bg_hex" =~ ^[0-9a-fA-F]{6}$ ]]; then
+            _bg_lum=$(( 16#${_bg_hex:0:2} + 16#${_bg_hex:2:2} + 16#${_bg_hex:4:2} ))
+            (( _bg_lum > 382 )) && theme_mode="light" || theme_mode="dark"
+        else
+            theme_mode="dark"
+        fi
     fi
 fi
 export theme_mode
@@ -125,25 +147,25 @@ export theme_mode
 # Extract colors from colors.toml (Omarchy 3.3+ and Omarchy 4+ formats)
 primary_foreground=$(extract_color "foreground" "fg" "color7")
 primary_background=$(extract_color "background" "bg" "color0")
-cursor_color=$(extract_color "cursor" "bright_foreground" "foreground" "color7")
-selection_foreground=$(extract_color "selection_foreground" "bright_foreground" "foreground" "color7")
-selection_background=$(extract_color "selection_background" "selection" "muted" "color8" "color0" "background")
-normal_black=$(extract_color "color0" "background" "dark_background")
+cursor_color=$(extract_color "cursor" "bright_foreground" "bright_fg" "foreground" "fg" "color7")
+selection_foreground=$(extract_color "selection_foreground" "bright_foreground" "bright_fg" "foreground" "fg" "color7")
+selection_background=$(extract_color "selection_background" "selection" "muted" "color8" "color0" "background" "bg")
+normal_black=$(extract_color "color0" "background" "bg" "dark_background" "dark_bg")
 normal_red=$(extract_color "color1" "red")
 normal_green=$(extract_color "color2" "green")
 normal_yellow=$(extract_color "color3" "yellow")
 normal_blue=$(extract_color "color4" "blue")
 normal_magenta=$(extract_color "color5" "magenta" "purple")
 normal_cyan=$(extract_color "color6" "cyan")
-normal_white=$(extract_color "color7" "light_foreground" "foreground")
-bright_black=$(extract_color "color8" "muted" "dark_foreground" "lighter_background")
+normal_white=$(extract_color "color7" "light_foreground" "light_fg" "foreground" "fg")
+bright_black=$(extract_color "color8" "muted" "dark_foreground" "dark_fg" "lighter_background" "lighter_bg")
 bright_red=$(extract_color "color9" "bright_red" "red")
 bright_green=$(extract_color "color10" "bright_green" "green")
 bright_yellow=$(extract_color "color11" "bright_yellow" "yellow")
 bright_blue=$(extract_color "color12" "bright_blue" "blue")
 bright_magenta=$(extract_color "color13" "bright_magenta" "bright_purple" "magenta")
 bright_cyan=$(extract_color "color14" "bright_cyan" "cyan")
-bright_white=$(extract_color "color15" "bright_foreground" "foreground")
+bright_white=$(extract_color "color15" "bright_foreground" "bright_fg" "foreground" "fg")
 
 for _color_var in primary_foreground primary_background cursor_color selection_foreground selection_background \
     normal_black normal_red normal_green normal_yellow normal_blue normal_magenta normal_cyan normal_white \
