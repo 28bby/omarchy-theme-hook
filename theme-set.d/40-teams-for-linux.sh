@@ -176,6 +176,23 @@ b_brand_pressed="color-mix(in srgb, ${b_brand} 82%, ${darkest_color})"
 b_brand_bg2="color-mix(in srgb, ${b_brand} 24%, ${c_bg1})"
 b_brand_bg3="color-mix(in srgb, ${b_brand} 16%, ${c_bg1})"
 b_brand_bg4="color-mix(in srgb, ${b_brand} 10%, ${c_bg1})"
+# Brand surfaces (--colorBrandBackground*) pair with c_fg1 text in Fluent UI v9 / Teams
+# (e.g. in-app notification toasts and primary buttons), so guarantee strong contrast
+# against c_fg1 whenever the theme's accent shares brightness polarity with foreground.
+if (( bg_lum < fg_lum && brand_lum >= 128 )); then
+    b_brand_surface="color-mix(in srgb, ${b_brand} 36%, ${c_bg1})"
+    b_brand_surface_hover="color-mix(in srgb, ${b_brand} 48%, ${c_bg1})"
+    b_brand_surface_pressed="color-mix(in srgb, ${b_brand} 26%, ${c_bg1})"
+elif (( bg_lum >= fg_lum && brand_lum < 128 )); then
+    b_brand_surface="color-mix(in srgb, ${b_brand} 22%, ${c_bg1})"
+    b_brand_surface_hover="color-mix(in srgb, ${b_brand} 32%, ${c_bg1})"
+    b_brand_surface_pressed="color-mix(in srgb, ${b_brand} 16%, ${c_bg1})"
+else
+    b_brand_surface="${b_brand}"
+    b_brand_surface_hover="${b_brand_hover}"
+    b_brand_surface_pressed="${b_brand_pressed}"
+fi
+b_brand_static="${b_brand_surface}"
 b_compound_stroke="${b_brand_hover}"
 b_compound_stroke_hover="#${bright_white}"
 
@@ -210,9 +227,9 @@ cat > "$output_file" << CSSEOF
   --colorNeutralBackgroundStatic: ${c_bg2} !important;
   --colorNeutralBackgroundAlpha: color-mix(in srgb, ${c_bg2} 92%, transparent) !important;
   --colorNeutralBackgroundAlpha2: color-mix(in srgb, ${c_bg1} 88%, transparent) !important;
-  --colorNeutralBackgroundInverted: ${c_bg2} !important;
-  --colorNeutralBackgroundInvertedHover: ${c_bg3} !important;
-  --colorNeutralBackgroundInvertedSelected: ${c_bg3} !important;
+  --colorNeutralBackgroundInverted: ${c_bg3} !important;
+  --colorNeutralBackgroundInvertedHover: ${c_bg4} !important;
+  --colorNeutralBackgroundInvertedSelected: ${c_bg4} !important;
 
   --colorSubtleBackground: transparent !important;
   --colorSubtleBackgroundHover: ${c_bg3} !important;
@@ -241,11 +258,11 @@ cat > "$output_file" << CSSEOF
   --colorNeutralForeground1Selected: ${c_fg1} !important;
   --colorNeutralForeground1Static: ${c_fg1} !important;
   --colorNeutralForegroundDisabled: ${c_fg4} !important;
-  --colorNeutralForegroundInverted: ${c_bg1} !important;
+  --colorNeutralForegroundInverted: ${c_fg1} !important;
   --colorNeutralForegroundInvertedHover: ${c_fg1} !important;
   --colorNeutralForegroundInvertedSelected: ${c_fg1} !important;
-  --colorNeutralForegroundOnBrand: ${b_on_brand} !important;
-  --colorNeutralForegroundStaticInverted: ${c_bg1} !important;
+  --colorNeutralForegroundOnBrand: ${c_fg1} !important;
+  --colorNeutralForegroundStaticInverted: ${c_fg1} !important;
 
   --colorNeutralStroke1: ${c_stroke1} !important;
   --colorNeutralStroke1Hover: ${b_brand} !important;
@@ -260,17 +277,17 @@ cat > "$output_file" << CSSEOF
   --colorNeutralStrokeAccessiblePressed: ${b_brand_pressed} !important;
   --colorNeutralStrokeAccessibleSelected: ${b_brand} !important;
 
-  --colorBrandBackground: ${b_brand} !important;
-  --colorBrandBackgroundHover: ${b_brand_hover} !important;
-  --colorBrandBackgroundPressed: ${b_brand_pressed} !important;
-  --colorBrandBackgroundSelected: ${b_brand_hover} !important;
+  --colorBrandBackground: ${b_brand_surface} !important;
+  --colorBrandBackgroundHover: ${b_brand_surface_hover} !important;
+  --colorBrandBackgroundPressed: ${b_brand_surface_pressed} !important;
+  --colorBrandBackgroundSelected: ${b_brand_surface_hover} !important;
   --colorBrandBackgroundDisabled: ${c_stroke_disabled} !important;
   --colorBrandBackground2: ${b_brand_bg2} !important;
   --colorBrandBackground2Hover: ${b_brand_bg2} !important;
   --colorBrandBackground2Pressed: ${b_brand_bg2} !important;
   --colorBrandBackground3Static: ${b_brand_bg3} !important;
   --colorBrandBackground4Static: ${b_brand_bg4} !important;
-  --colorBrandBackgroundStatic: ${b_brand} !important;
+  --colorBrandBackgroundStatic: ${b_brand_surface} !important;
   --colorBrandBackgroundInverted: ${c_bg1} !important;
   --colorBrandBackgroundInvertedHover: ${c_bg2} !important;
   --colorBrandBackgroundInvertedPressed: ${c_bg3} !important;
@@ -284,20 +301,20 @@ cat > "$output_file" << CSSEOF
   --colorBrandForegroundInverted: ${b_brand} !important;
   --colorBrandForegroundInvertedHover: ${b_brand_hover} !important;
   --colorBrandForegroundInvertedPressed: ${b_brand_pressed} !important;
-  --colorBrandForegroundOnLight: ${b_brand} !important;
-  --colorBrandForegroundOnLightHover: ${b_brand_hover} !important;
-  --colorBrandForegroundOnLightPressed: ${b_brand_pressed} !important;
-  --colorBrandForegroundOnLightSelected: ${b_brand_hover} !important;
+  --colorBrandForegroundOnLight: ${b_brand_surface} !important;
+  --colorBrandForegroundOnLightHover: ${b_brand_surface_hover} !important;
+  --colorBrandForegroundOnLightPressed: ${b_brand_surface_pressed} !important;
+  --colorBrandForegroundOnLightSelected: ${b_brand_surface} !important;
   --colorBrandForegroundLink: ${b_brand} !important;
   --colorBrandForegroundLinkHover: ${b_brand_hover} !important;
   --colorBrandForegroundLinkPressed: ${b_brand_pressed} !important;
   --colorBrandForegroundLinkSelected: ${b_brand_hover} !important;
 
   --colorBrandStroke1: ${b_brand} !important;
-  --colorBrandStroke2: ${b_brand_hover} !important;
-  --colorBrandStroke2Hover: ${b_brand_hover} !important;
-  --colorBrandStroke2Pressed: ${b_brand_pressed} !important;
-  --colorBrandStroke2Contrast: ${b_brand_hover} !important;
+  --colorBrandStroke2: ${b_brand_surface} !important;
+  --colorBrandStroke2Hover: ${b_brand_surface_hover} !important;
+  --colorBrandStroke2Pressed: ${b_brand_surface_pressed} !important;
+  --colorBrandStroke2Contrast: ${b_brand_surface} !important;
   --colorBrandStrokeDisabled: ${c_stroke_disabled} !important;
 
   --colorCompoundBrandBackground: ${b_brand} !important;
@@ -313,9 +330,10 @@ cat > "$output_file" << CSSEOF
   --colorCompoundBrandStrokePressed: ${b_brand_pressed} !important;
 
   /* Teams-specific brand + neutral-brand tokens that otherwise stay purple */
-  --colorTeamsBrand1Hover: ${b_brand_hover} !important;
-  --colorTeamsBrand1Pressed: ${b_brand_pressed} !important;
-  --colorTeamsBrand1Selected: ${b_brand_hover} !important;
+  --colorTeamsBrand1: ${b_brand_surface} !important;
+  --colorTeamsBrand1Hover: ${b_brand_surface_hover} !important;
+  --colorTeamsBrand1Pressed: ${b_brand_surface_pressed} !important;
+  --colorTeamsBrand1Selected: ${b_brand_surface} !important;
   --colorNeutralForeground2BrandHover: ${b_brand_hover} !important;
   --colorNeutralForeground2BrandPressed: ${b_brand_pressed} !important;
   --colorNeutralForeground2BrandSelected: ${b_brand_hover} !important;
@@ -438,9 +456,20 @@ cat > "$output_file" << CSSEOF
 .fui-FluentProvider [data-tid="list-item"][aria-selected="true"] {
   border-left: 3px solid ${b_brand} !important;
 }
-.fui-FluentProvider [data-testid="simple-collab-rail"] [role="treeitem"]:hover,
-.fui-FluentProvider [data-tid="sidebar"] [role="treeitem"]:hover,
-.fui-FluentProvider [data-tid="chat-list-item"]:hover {
+/* Prevent parent tree sections (Favorites / Chats) from highlighting when hovering a child chat */
+.fui-FluentProvider [data-testid="simple-collab-rail"] [role="treeitem"][aria-expanded],
+.fui-FluentProvider [data-testid="simple-collab-rail"] [role="treeitem"][aria-expanded]:hover,
+.fui-FluentProvider [data-tid="sidebar"] [role="treeitem"][aria-expanded],
+.fui-FluentProvider [data-tid="sidebar"] [role="treeitem"][aria-expanded]:hover,
+.fui-FluentProvider [data-tid="app-layout-area--mid-nav"] [role="treeitem"][aria-expanded],
+.fui-FluentProvider [data-tid="app-layout-area--mid-nav"] [role="treeitem"][aria-expanded]:hover {
+  background-color: transparent !important;
+}
+/* Only highlight the individual leaf chat item on hover */
+.fui-FluentProvider [data-testid="simple-collab-rail"] [role="treeitem"]:not([aria-expanded]):not(:has([role="treeitem"])):not([aria-selected="true"]):hover,
+.fui-FluentProvider [data-tid="sidebar"] [role="treeitem"]:not([aria-expanded]):not(:has([role="treeitem"])):not([aria-selected="true"]):hover,
+.fui-FluentProvider [data-tid="app-layout-area--mid-nav"] [role="treeitem"]:not([aria-expanded]):not(:has([role="treeitem"])):not([aria-selected="true"]):hover,
+.fui-FluentProvider [data-tid="chat-list-item"]:not([aria-selected="true"]):hover {
   background-color: ${c_bg3} !important;
 }
 
@@ -471,26 +500,49 @@ cat > "$output_file" << CSSEOF
 }
 
 /* ── Search box, inputs, popovers, menus & floating reaction toolbar ── */
+.fui-FluentProvider [data-tid="app-layout-area--title-bar"] [role="search"],
 .fui-FluentProvider [data-tid="title-bar"] [role="search"],
 .fui-FluentProvider [data-testid="titlebar"] [role="search"],
-.fui-FluentProvider [data-tid="AUTOSUGGEST_INPUT"],
 .fui-FluentProvider .fui-SearchBox,
 .fui-FluentProvider .fui-Input {
   background-color: ${c_bg2} !important;
   border-color: ${c_stroke1} !important;
   color: ${c_fg1} !important;
 }
+.fui-FluentProvider [data-tid="app-layout-area--title-bar"] [role="search"]:focus-within,
 .fui-FluentProvider [data-tid="title-bar"] [role="search"]:focus-within,
 .fui-FluentProvider [data-testid="titlebar"] [role="search"]:focus-within,
 .fui-FluentProvider .fui-SearchBox:focus-within,
 .fui-FluentProvider .fui-Input:focus-within {
   border-color: ${b_brand} !important;
 }
-.fui-FluentProvider [data-tid="AUTOSUGGEST_INPUT"] input,
+/* Keep nested wrappers/inputs inside the search pill seamless (no inner rectangle or double border) */
+.fui-FluentProvider [role="search"] .fui-SearchBox,
+.fui-FluentProvider [role="search"] .fui-Input,
+.fui-FluentProvider [role="search"] [role="combobox"],
+.fui-FluentProvider [role="search"] [data-tid="AUTOSUGGEST_INPUT"],
+.fui-FluentProvider [role="search"] input,
+.fui-FluentProvider [role="search"] > div:not([role="listbox"]):not([role="menu"]):not([role="dialog"]),
+.fui-FluentProvider [role="search"] > div:not([role="listbox"]):not([role="menu"]):not([role="dialog"]) > div:not([role="listbox"]):not([role="menu"]):not([role="dialog"]),
+.fui-FluentProvider [role="search"] > span,
+.fui-FluentProvider .fui-SearchBox .fui-Input,
+.fui-FluentProvider .fui-SearchBox [role="combobox"],
+.fui-FluentProvider .fui-SearchBox [data-tid="AUTOSUGGEST_INPUT"],
 .fui-FluentProvider .fui-SearchBox input,
-.fui-FluentProvider .fui-Input input {
+.fui-FluentProvider .fui-Input input,
+.fui-FluentProvider [data-tid="AUTOSUGGEST_INPUT"],
+.fui-FluentProvider [data-tid="AUTOSUGGEST_INPUT"] input {
   background-color: transparent !important;
+  border: none !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+  outline: none !important;
   color: ${c_fg1} !important;
+}
+.fui-FluentProvider [role="search"] .fui-Input::after,
+.fui-FluentProvider .fui-SearchBox .fui-Input::after {
+  border-bottom: none !important;
+  display: none !important;
 }
 
 .fui-FluentProvider .fui-PopoverSurface,
@@ -501,6 +553,53 @@ cat > "$output_file" << CSSEOF
 .fui-FluentProvider [role="menu"] {
   background-color: ${c_bg2} !important;
   border-color: ${c_stroke1} !important;
+  color: ${c_fg1} !important;
+}
+.fui-FluentProvider .fui-Tooltip__content,
+.fui-FluentProvider [role="tooltip"] {
+  background-color: ${c_bg3} !important;
+  border: 1px solid ${c_stroke1} !important;
+  color: ${c_fg1} !important;
+}
+
+/* Keep all input & quick-reply placeholders legible on dark/light surfaces */
+.fui-FluentProvider input::placeholder,
+.fui-FluentProvider textarea::placeholder {
+  color: ${c_fg3} !important;
+  opacity: 1 !important;
+}
+
+/* In-app toast notifications (only visible non-empty cards, never empty toast containers) */
+.fui-FluentProvider .fui-Toast:not(:empty),
+.fui-FluentProvider [data-tid="toast-card"]:not(:empty),
+.fui-FluentProvider [data-tid="notification-toast"]:not(:empty),
+.fui-FluentProvider [data-tid="chat-notification-toast"]:not(:empty),
+.fui-FluentProvider [data-tid="activity-toast"]:not(:empty),
+.fui-FluentProvider [data-tid="banner-notification"]:not(:empty),
+.fui-FluentProvider [role="alert"]:not(:empty):has(button),
+.fui-FluentProvider [role="alertdialog"]:not(:empty):has(button),
+.fui-FluentProvider [role="status"]:not(:empty):has(button),
+.fui-FluentProvider [role="dialog"]:not(:empty):has(input[placeholder*="reply" i], input[placeholder*="respuesta" i]) {
+  background-color: ${b_brand_surface} !important;
+  border: 1px solid ${b_brand} !important;
+  color: ${c_fg1} !important;
+}
+.fui-FluentProvider .fui-Toast:not(:empty) *:not(svg):not(path),
+.fui-FluentProvider [data-tid="toast-card"]:not(:empty) *:not(svg):not(path),
+.fui-FluentProvider [data-tid="notification-toast"]:not(:empty) *:not(svg):not(path),
+.fui-FluentProvider [data-tid="chat-notification-toast"]:not(:empty) *:not(svg):not(path),
+.fui-FluentProvider [data-tid="activity-toast"]:not(:empty) *:not(svg):not(path),
+.fui-FluentProvider [role="alert"]:not(:empty):has(button) *:not(svg):not(path),
+.fui-FluentProvider [role="alertdialog"]:not(:empty):has(button) *:not(svg):not(path),
+.fui-FluentProvider [role="status"]:not(:empty):has(button) *:not(svg):not(path) {
+  color: ${c_fg1} !important;
+}
+.fui-FluentProvider .fui-Toast input,
+.fui-FluentProvider .fui-Toast textarea,
+.fui-FluentProvider [data-tid*="quick-reply" i] input,
+.fui-FluentProvider [role="alert"]:has(button) input,
+.fui-FluentProvider [role="status"]:has(button) input {
+  background-color: ${c_bg1} !important;
   color: ${c_fg1} !important;
 }
 
@@ -563,9 +662,9 @@ cat > "$output_file" << CSSEOF
 }
 
 /* ── Chat messages ── */
+/* Let Teams' own background-color (--colorNeutralBackground2) style received text bubbles
+   so standalone jumbo emojis, stickers, and GIFs remain transparent without a forced box. */
 .fui-FluentProvider .fui-ChatMessage__body {
-  background-color: ${c_bg2} !important;
-  border: 1px solid ${c_stroke2} !important;
   color: ${c_fg1} !important;
 }
 
@@ -622,15 +721,6 @@ cat > "$output_file" << CSSEOF
   text-decoration: underline !important;
 }
 
-/* Hover state for received messages */
-.fui-FluentProvider .fui-ChatMessage__body:hover {
-  background-color: ${c_bg3} !important;
-  border-color: ${b_brand} !important;
-}
-.fui-FluentProvider .fui-ChatMessage__body:hover * {
-  color: ${c_fg1} !important;
-}
-
 /* Hover state for own sent messages */
 .fui-FluentProvider .fui-ChatMyMessage__body:hover {
   background-color: ${b_brand_hover} !important;
@@ -641,13 +731,61 @@ cat > "$output_file" << CSSEOF
   color: ${b_on_brand} !important;
 }
 
-/* Reply/quote cards: explicit background + green accent bar so they pop cleanly */
+/* Inline message edit mode: use editor surface + readable foreground instead of sent-bubble contrast */
+.fui-FluentProvider .fui-ChatMyMessage__body:has([contenteditable="true"], [data-tid="ckeditor"], textarea),
+.fui-FluentProvider .fui-ChatMyMessage__body:has([contenteditable="true"], [data-tid="ckeditor"], textarea):hover {
+  background-color: ${c_bg2} !important;
+  border: 1px solid ${b_brand} !important;
+  color: ${c_fg1} !important;
+}
+.fui-FluentProvider .fui-ChatMyMessage__body:has([contenteditable="true"], [data-tid="ckeditor"], textarea) *:not(svg):not(path),
+.fui-FluentProvider .fui-ChatMyMessage__body:has([contenteditable="true"], [data-tid="ckeditor"], textarea):hover *:not(svg):not(path),
+.fui-FluentProvider [data-tid="message-pane-body"] [data-tid="ckeditor"],
+.fui-FluentProvider [data-tid="message-pane-body"] [data-tid="ckeditor"] *:not(svg):not(path),
+.fui-FluentProvider [data-tid="message-pane-body"] [contenteditable="true"],
+.fui-FluentProvider [data-tid="message-pane-body"] [contenteditable="true"] *:not(svg):not(path) {
+  color: ${c_fg1} !important;
+  caret-color: ${b_brand} !important;
+}
+.fui-FluentProvider .fui-ChatMyMessage__body:has([contenteditable="true"], [data-tid="ckeditor"], textarea) button svg,
+.fui-FluentProvider .fui-ChatMyMessage__body:has([contenteditable="true"], [data-tid="ckeditor"], textarea):hover button svg {
+  color: ${c_fg2} !important;
+  fill: ${c_fg2} !important;
+}
+.fui-FluentProvider .fui-ChatMyMessage__body:has([contenteditable="true"], [data-tid="ckeditor"], textarea) button[aria-label*="Done" i] svg,
+.fui-FluentProvider .fui-ChatMyMessage__body:has([contenteditable="true"], [data-tid="ckeditor"], textarea) button[aria-label*="Save" i] svg,
+.fui-FluentProvider .fui-ChatMyMessage__body:has([contenteditable="true"], [data-tid="ckeditor"], textarea) button[aria-label*="Listo" i] svg,
+.fui-FluentProvider .fui-ChatMyMessage__body:has([contenteditable="true"], [data-tid="ckeditor"], textarea) button[aria-label*="Guardar" i] svg,
+.fui-FluentProvider .fui-ChatMyMessage__body:has([contenteditable="true"], [data-tid="ckeditor"], textarea) button[data-tid*="done" i] svg,
+.fui-FluentProvider .fui-ChatMyMessage__body:has([contenteditable="true"], [data-tid="ckeditor"], textarea) button[data-tid*="send" i] svg {
+  color: #${normal_green} !important;
+  fill: #${normal_green} !important;
+}
+
+/* Keep standalone jumbo emojis, stickers & GIFs borderless/transparent (both received and sent) */
+.fui-FluentProvider .fui-ChatMessage__body:has(img[src*="emoticons"][src*="/50_"], img[src*="emoticons"][src*="/80_"], img[src*="emoticons"][src*="/100_"], img[src*="emoticons"][src*="/120_"], img[src*="emoticons"][src*="/160_"], img[src*="stickers"], img[src*="giphy"], [class*="jumbo" i], [data-tid*="sticker" i], [data-tid*="giphy" i]),
+.fui-FluentProvider .fui-ChatMessage__body:has(img[src*="emoticons"][src*="/50_"], img[src*="emoticons"][src*="/80_"], img[src*="emoticons"][src*="/100_"], img[src*="emoticons"][src*="/120_"], img[src*="emoticons"][src*="/160_"], img[src*="stickers"], img[src*="giphy"], [class*="jumbo" i], [data-tid*="sticker" i], [data-tid*="giphy" i]):hover,
+.fui-FluentProvider .fui-ChatMyMessage__body:has(img[src*="emoticons"][src*="/50_"], img[src*="emoticons"][src*="/80_"], img[src*="emoticons"][src*="/100_"], img[src*="emoticons"][src*="/120_"], img[src*="emoticons"][src*="/160_"], img[src*="stickers"], img[src*="giphy"], [class*="jumbo" i], [data-tid*="sticker" i], [data-tid*="giphy" i]),
+.fui-FluentProvider .fui-ChatMyMessage__body:has(img[src*="emoticons"][src*="/50_"], img[src*="emoticons"][src*="/80_"], img[src*="emoticons"][src*="/100_"], img[src*="emoticons"][src*="/120_"], img[src*="emoticons"][src*="/160_"], img[src*="stickers"], img[src*="giphy"], [class*="jumbo" i], [data-tid*="sticker" i], [data-tid*="giphy" i]):hover {
+  background-color: transparent !important;
+  border-color: transparent !important;
+  border: none !important;
+}
+
+/* Reply/quote cards: fill the entire quote wrapper uniformly (including behind the accent bar) */
+.fui-FluentProvider blockquote:has([data-tid="quoted-reply-card"]),
+.fui-FluentProvider [role="button"]:has([data-tid="quoted-reply-card"]),
+.fui-FluentProvider [data-tid="quoted-reply-root"],
+.fui-FluentProvider div:not(.fui-ChatMessage__body):not(.fui-ChatMyMessage__body):not([data-tid="chat-pane-message"]):not([data-tid="message-body-content"]):has(> [data-tid="quoted-reply-card"]),
 .fui-FluentProvider [data-tid="quoted-reply-card"] {
   background-color: ${c_bg_rail} !important;
-  border-left: 3px solid #${normal_green} !important;
+  border-color: ${c_stroke2} !important;
+  border-radius: 4px !important;
 }
 .fui-FluentProvider [data-tid="quoted-reply-card"],
 .fui-FluentProvider [data-tid="quoted-reply-card"] *,
+.fui-FluentProvider .fui-ChatMyMessage__body:hover [data-tid="quoted-reply-card"],
+.fui-FluentProvider .fui-ChatMyMessage__body:hover [data-tid="quoted-reply-card"] *,
 .fui-FluentProvider [data-tid="quoted-reply-card"] [data-tid="quoted-reply-timestamp"],
 .fui-FluentProvider [data-tid="quoted-reply-card"] [data-tid="quoted-reply-preview-content"],
 .fui-FluentProvider [data-tid="quoted-reply-card"] .fui-StyledText {
@@ -705,12 +843,13 @@ cat > "$output_file" << CSSEOF
 /* Primary buttons (brand background) vs compose toolbar buttons (neutral background) */
 .fui-FluentProvider .fui-Button--primary,
 .fui-FluentProvider button[class*="primary"] {
-  color: ${b_on_brand} !important;
+  background-color: ${b_brand_surface} !important;
+  color: ${c_fg1} !important;
 }
 .fui-FluentProvider .fui-Button--primary:hover,
 .fui-FluentProvider button[class*="primary"]:hover {
-  background-color: ${b_brand_hover} !important;
-  color: ${b_on_brand} !important;
+  background-color: ${b_brand_surface_hover} !important;
+  color: ${c_fg1} !important;
 }
 .fui-FluentProvider [data-tid="compose"] button {
   color: ${c_fg2} !important;
@@ -772,7 +911,9 @@ configure_teams_json() {
     if [[ ! -f "$config_file" ]]; then
         cat > "$config_file" << JSONEOF
 {
-  "customCSSLocation": "${target_css}"
+  "appearance": {
+    "cssLocation": "${target_css}"
+  }
 }
 JSONEOF
         return 0
@@ -780,19 +921,22 @@ JSONEOF
 
     if command -v jq >/dev/null 2>&1; then
         local current_css
-        current_css=$(jq -r '.customCSSLocation // empty' "$config_file" 2>/dev/null || true)
+        current_css=$(jq -r '.appearance.cssLocation // .customCSSLocation // empty' "$config_file" 2>/dev/null || true)
         if [[ -z "$current_css" || "$current_css" == */omarchy.css || "$current_css" == */teams-for-linux.css ]]; then
             local tmp_file
             tmp_file=$(mktemp)
-            if jq --arg css "$target_css" '.customCSSLocation = $css' "$config_file" > "$tmp_file" 2>/dev/null; then
+            if jq --arg css "$target_css" '
+                del(.customCSSLocation)
+                | .appearance = ((.appearance // {}) + {cssLocation: $css})
+            ' "$config_file" > "$tmp_file" 2>/dev/null; then
                 mv "$tmp_file" "$config_file"
             else
                 rm -f "$tmp_file"
-                warning "Could not parse $config_file; set customCSSLocation to $target_css manually."
+                warning "Could not parse $config_file; set appearance.cssLocation to $target_css manually."
             fi
         fi
     elif command -v python3 >/dev/null 2>&1; then
-        python3 - "$config_file" "$target_css" << 'PYEOF' || warning "Could not update $config_file; set customCSSLocation to $target_css manually."
+        python3 - "$config_file" "$target_css" << 'PYEOF' || warning "Could not update $config_file; set appearance.cssLocation to $target_css manually."
 import json, sys
 
 cfg_path, target_css = sys.argv[1], sys.argv[2]
@@ -802,9 +946,14 @@ with open(cfg_path, "r", encoding="utf-8") as f:
 if not isinstance(data, dict):
     sys.exit(1)
 
-current = data.get("customCSSLocation") or ""
+appearance = data.get("appearance")
+if not isinstance(appearance, dict):
+    appearance = {}
+current = appearance.get("cssLocation") or data.get("customCSSLocation") or ""
 if not current or current.endswith("/omarchy.css") or current.endswith("/teams-for-linux.css"):
-    data["customCSSLocation"] = target_css
+    data.pop("customCSSLocation", None)
+    appearance["cssLocation"] = target_css
+    data["appearance"] = appearance
     with open(cfg_path, "w", encoding="utf-8") as f:
         json.dump(data, f, indent=2)
         f.write("\n")

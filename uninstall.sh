@@ -65,10 +65,10 @@ for teams_dir in "${XDG_CONFIG_HOME:-$HOME/.config}/teams-for-linux" "$HOME/.var
     rm -f "$teams_dir/omarchy.css"
     teams_cfg="$teams_dir/config.json"
     if [[ -f "$teams_cfg" ]] && command -v jq >/dev/null 2>&1; then
-        current_css=$(jq -r '.customCSSLocation // empty' "$teams_cfg" 2>/dev/null || true)
+        current_css=$(jq -r '.appearance.cssLocation // .customCSSLocation // empty' "$teams_cfg" 2>/dev/null || true)
         if [[ "$current_css" == */omarchy.css || "$current_css" == */teams-for-linux.css ]]; then
             tmp_file=$(mktemp)
-            if jq 'del(.customCSSLocation)' "$teams_cfg" > "$tmp_file" 2>/dev/null; then
+            if jq 'del(.customCSSLocation, .appearance.cssLocation) | if .appearance == {} then del(.appearance) else . end' "$teams_cfg" > "$tmp_file" 2>/dev/null; then
                 mv "$tmp_file" "$teams_cfg"
             else
                 rm -f "$tmp_file"
