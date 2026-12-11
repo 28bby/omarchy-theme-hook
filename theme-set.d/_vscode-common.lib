@@ -13,12 +13,36 @@ apply_vscode_family_theme() {
         skipped "$app_name"
     fi
 
-    # Skip dynamic generation if the active theme provides its own vscode.json
-    if [[ -f "$theme_dir/vscode.json" ]]; then
+    # Omarchy 4.6+ natively themes code, code-insiders, codium, and cursor via
+    # omarchy-theme-set-vscode (using vscode.json or vscode-theme.json with live reload).
+    local native_toggle=""
+    case "$app_cmd" in
+        code) native_toggle="skip-vscode-theme-changes" ;;
+        code-insiders) native_toggle="skip-vscode-insiders-theme-changes" ;;
+        codium) native_toggle="skip-codium-theme-changes" ;;
+        cursor) native_toggle="skip-cursor-theme-changes" ;;
+    esac
+    if [[ -n "$native_toggle" ]] && command -v omarchy-theme-set-vscode >/dev/null 2>&1; then
+        if [[ -f "$theme_dir/vscode.json" || -f "$theme_dir/vscode-theme.json" ]]; then
+            if ! command -v omarchy-toggle-enabled >/dev/null 2>&1 || ! omarchy-toggle-enabled "$native_toggle"; then
+                echo -e "\033[0;34m[SKIPPED]\e[0m $app_name (managed natively by Omarchy). Skipping.."
+                exit 0
+            fi
+        fi
+    fi
+
+    # On Omarchy 3.x (without omarchy-theme-set-vscode), still skip editors that
+    # Omarchy handles natively via vscode.json; editors like Windsurf always proceed.
+    if [[ -n "$native_toggle" && -f "$theme_dir/vscode.json" ]]; then
         exit 0
     fi
 
-    if [[ ! -f "$output_file" ]]; then
+    # Prefer Omarchy 4.6's native generated vscode-theme.json when available
+    # (gives editors like Windsurf the full semantic palette without duplicating generation).
+    local source_theme_file="$output_file"
+    if [[ -f "$theme_dir/vscode-theme.json" ]]; then
+        source_theme_file="$theme_dir/vscode-theme.json"
+    elif [[ ! -f "$output_file" ]]; then
         mkdir -p "$theme_dir"
         local tmp_out
         tmp_out=$(mktemp "${output_file}.XXXXXX")
@@ -26,7 +50,7 @@ apply_vscode_family_theme() {
 {
     "\$schema": "vscode://schemas/color-theme",
     "name": "Omarchy",
-    "type": "",
+    "type": "${theme_mode:-dark}",
     "colors": {
     // Base colors
     "foreground":"#${normal_white}", //5
@@ -1260,6 +1284,103 @@ EOF
         mv -f "$tmp_out" "$output_file"
     fi
 
+    # Prefer installing a local Omarchy extension with _watch: true (matches Omarchy 4.6's
+    # omarchy-theme-set-vscode): avoids booting Electron with --list-extensions, works offline
+    # without third-party extensions, and live-reloads colors without restarting the editor.
+    if command -v jq >/dev/null 2>&1; then
+        local ext_base="" path
+        for path in "${ext_dirs[@]}"; do
+            if [[ -d "$path" ]]; then
+                ext_base="$path"
+                break
+            fi
+        done
+        if [[ -z "$ext_base" && ${#ext_dirs[@]} -gt 0 ]]; then
+            ext_base="${ext_dirs[-1]}"
+        fi
+
+        if [[ -n "$ext_base" ]]; then
+            local ext_name="omarchy-theme"
+            local ext_id="local.$ext_name"
+            local ext_dir="$ext_base/$ext_name"
+            local ext_version="1.0.$(cksum "$source_theme_file" | cut -d' ' -f1)"
+            local theme_type ui_theme
+            theme_type=$(jq -r '.type // empty' "$source_theme_file" 2>/dev/null || true)
+            [[ -n "$theme_type" ]] || theme_type="${theme_mode:-dark}"
+            if [[ "$theme_type" == "light" ]]; then
+                ui_theme="vs"
+            else
+                ui_theme="vs-dark"
+            fi
+
+            mkdir -p "$ext_dir/themes"
+            rm -f "$ext_dir/themes/omarchy-color-theme.json"
+            cat "$source_theme_file" > "$ext_dir/themes/omarchy-color-theme.json"
+
+            cat > "$ext_dir/package.json" << EOF
+{
+    "name": "$ext_name",
+    "displayName": "Omarchy",
+    "description": "Omarchy color theme",
+    "publisher": "local",
+    "version": "$ext_version",
+    "engines": { "vscode": "^1.70.0" },
+    "categories": ["Themes"],
+    "contributes": {
+        "themes": [{
+            "label": "Omarchy",
+            "uiTheme": "$ui_theme",
+            "path": "./themes/omarchy-color-theme.json",
+            "_watch": true
+        }]
+    }
+}
+EOF
+
+            local extensions_file="$ext_base/extensions.json"
+            local obsolete_file="$ext_base/.obsolete"
+            local tmp_json
+            if [[ -f "$obsolete_file" ]]; then
+                tmp_json=$(mktemp)
+                if jq --arg key "$ext_id-$ext_version" 'del(.[$key])' "$obsolete_file" > "$tmp_json"; then
+                    mv "$tmp_json" "$obsolete_file"
+                    [[ $(jq 'length' "$obsolete_file") == "0" ]] && rm -f "$obsolete_file"
+                else
+                    rm -f "$tmp_json"
+                fi
+            fi
+
+            [[ -f "$extensions_file" ]] || printf '[]\n' > "$extensions_file"
+            tmp_json=$(mktemp)
+            if jq \
+                --arg id "$ext_id" \
+                --arg version "$ext_version" \
+                --arg fs_path "$ext_dir" \
+                --arg external "file://$ext_dir" \
+                --arg relative "$ext_name" \
+                'map(select(.identifier.id != $id)) + [{
+                    identifier: { id: $id },
+                    version: $version,
+                    location: {
+                        "$mid": 1,
+                        fsPath: $fs_path,
+                        external: $external,
+                        path: $fs_path,
+                        scheme: "file"
+                    },
+                    relativeLocation: $relative
+                }]' \
+                "$extensions_file" > "$tmp_json"; then
+                mv "$tmp_json" "$extensions_file"
+            else
+                rm -f "$tmp_json"
+            fi
+
+            success "$app_name theme updated!"
+            exit 0
+        fi
+    fi
+
     local extension_name="tintedtheming.base16-tinted-themes"
     local is_extension_installed
     is_extension_installed=$("$app_cmd" --list-extensions 2>/dev/null | grep -F "$extension_name" || true)
@@ -1285,10 +1406,11 @@ EOF
         exit 1
     fi
 
-    local omarchy_entry new_manifest tmp_manifest
+    local omarchy_entry tmp_manifest ui_theme="vs-dark"
+    [[ "${theme_mode:-dark}" == "light" ]] && ui_theme="vs"
     omarchy_entry=$(jq 'first(.contributes.themes[] | select(.label == "Omarchy"))' "$install_path/package.json" 2>/dev/null || true)
     if [[ -z "$omarchy_entry" || "$omarchy_entry" == "null" ]]; then
-        omarchy_entry='{"label": "Omarchy", "uiTheme": "vs-dark", "path": "./themes/base16/omarchy.json"}'
+        omarchy_entry="{\"label\": \"Omarchy\", \"uiTheme\": \"$ui_theme\", \"path\": \"./themes/base16/omarchy.json\"}"
         tmp_manifest=$(mktemp)
         if jq --argjson theme "$omarchy_entry" '.contributes.themes += [$theme]' "$install_path/package.json" > "$tmp_manifest"; then
             mv -f "$tmp_manifest" "$install_path/package.json"
@@ -1298,7 +1420,7 @@ EOF
     fi
 
     mkdir -p "$install_path/themes/base16"
-    cp -f "$output_file" "$install_path/themes/base16/omarchy.json"
+    cp -f "$source_theme_file" "$install_path/themes/base16/omarchy.json"
 
     require_restart "$app_cmd"
     success "$app_name theme updated!"
