@@ -100,6 +100,10 @@ disable_hooks() {
 
 post_enable() {
     case $1 in
+        "chrome")
+            echo -e "$(dot "yellow")Load ~/.config/omarchy/chrome-theme as an unpacked extension in chrome://extensions (Developer mode)."
+            echo -e "$(dot "muted")Note: remove BrowserThemeColor from /etc/opt/chrome/policies/managed/color.json if Omarchy's managed policy overrides it."
+        ;;
         "discord")
             echo -e "$(dot "yellow")Discord themes cannot be automatically enabled/disabled."
             echo -e "$(dot "muted")Please enable in your Discord client's theme settings panel."
@@ -141,6 +145,10 @@ post_enable() {
 
 post_disable() {
     case $1 in
+        "chrome")
+            echo -e "$(dot "yellow")Reset the Chrome theme in chrome://settings/appearance."
+            rm -rf "${XDG_CONFIG_HOME:-$HOME/.config}/omarchy/chrome-theme"
+        ;;
         "discord")
             echo -e "$(dot "yellow")Discord themes cannot be automatically enabled/disabled."
             echo -e "$(dot "muted")Please enable in your Discord client's theme settings panel."
